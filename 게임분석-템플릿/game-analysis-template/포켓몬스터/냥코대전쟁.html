@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>냥코대전쟁 — 도감·속성·처치머니·특성 HTML 게임</title>
+  <style>
+    :root {
+      --bg: #12131c;
+      --panel: #1c1f2e;
+      --panel-2: #25293d;
+      --border: #343a56;
+      --text: #eef1ff;
+      --muted: #9aa3c7;
+      --gold: #ffd166;
+      --cyan: #5ce1e6;
+      --pink: #ff6b9d;
+      --green: #58d68d;
+      --red: #ff5964;
+      --purple: #b589ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #1d2236, var(--bg) 70%);
+      color: var(--text);
+      font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 1120px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header.top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      font-size: 1.35rem;
+      color: var(--gold);
+      letter-spacing: -0.02em;
+    }
+
+    .currency-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill.can { color: var(--cyan); }
+    .pill.xp { color: var(--gold); }
+    .pill.stage { color: var(--pink); }
+
+    button {
+      font-family: inherit;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-primary { background: var(--green); color: #0e1712; }
+    .btn-gold { background: var(--gold); color: #1b1505; }
+    .btn-cyan { background: var(--cyan); color: #061b1d; }
+    .btn-pink { background: var(--pink); color: #ffffff; }
+    .btn-purple { background: var(--purple); color: #130b24; }
+    .btn-ghost {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* 타이틀 화면 */
+    .title-card {
+      background: linear-gradient(135deg, #252c48 0%, #191d2e 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 36px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .title-card h2 {
+      font-size: 2rem;
+      color: var(--gold);
+    }
+
+    .title-card p {
+      color: var(--muted);
+      max-width: 680px;
+      line-height: 1.6;
+      font-size: 0.95rem;
+    }
+
+    .flow-steps {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--cyan);
+      background: rgba(12, 14, 22, 0.55);
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    /* 허브 메뉴 (스테이지 선택 / 뽑기 / 도감 / 덱 구성 / 강화) */
+    .hub-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .hub-tabs button.active-tab {
+      outline: 2px solid var(--gold);
+      background: #2f3654;
+      color: var(--gold);
+    }
+
+    .grid-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 1.02rem;
+      font-weight: 800;
+    }
+
+    .tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: #141724;
+      border: 1px solid var(--border);
+      color: var(--cyan);
+    }
+
+    .tag.trait { color: var(--pink); }
+    .tag.metal { color: #cbd5e1; border-color: #94a3b8; }
+
+    .card-desc {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .stat-line {
+      font-size: 0.78rem;
+      color: var(--text);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* 덱 슬롯 */
+    .deck-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      background: #151826;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px dashed var(--border);
+    }
+
+    @media (max-width: 760px) {
+      .deck-strip { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .deck-slot {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      min-height: 92px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* 뽑기 결과 영역 */
+    .gacha-box {
+      background: #151826;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .gacha-results {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      min-height: 68px;
+    }
+
+    .gacha-item {
+      background: var(--panel-2);
+      border: 1px solid var(--gold);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* 전투 화면 */
+    .battle-hud {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #151826;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .money-display {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--gold);
+    }
+
+    canvas#battleCanvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: #1a2238;
+    }
+
+    .spawn-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 760px) {
+      .spawn-bar { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .spawn-btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.8rem;
+    }
+
+    .spawn-btn .cost {
+      color: var(--gold);
+      font-weight: 800;
+    }
+
+    .battle-log {
+      background: #141724;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      max-height: 76px;
+      overflow-y: auto;
+      line-height: 1.45;
+    }
+
+    /* 클리어 화면 */
+    .clear-box {
+      background: linear-gradient(145deg, #22304a, #171c2b);
+      border: 1px solid var(--green);
+      border-radius: 14px;
+      padding: 28px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .clear-box h2 {
+      font-size: 1.8rem;
+      color: var(--green);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span style="font-size:1.5rem;">🐱</span>
+        <h1>냥코대전쟁 — 속성·특성·처치머니·도감</h1>
+      </div>
+      <div class="currency-group">
+        <div class="pill can">🥫 통조림: <span id="uiCans">30</span></div>
+        <div class="pill xp">✨ XP: <span id="uiXp">120</span></div>
+        <div class="pill stage">🚩 진행: <span id="uiStageProgress">1 / 3</span></div>
+        <button class="btn-ghost" id="btnGoTitleHeader">타이틀로</button>
+      </div>
+    </header>
+
+    <!-- 1. 타이틀 -->
+    <section class="screen active" id="screen-title">
+      <div class="title-card">
+        <h2>냥코대전쟁</h2>
+        <p>
+          10가지 속성(<b>빨, 떠, 검, 메, 천, 에, 좀, 고, 악, 무</b>)과 4가지 특성(<b>초대미지, 극대미지, 정지, 크리티컬</b>),
+          적 처치 시 획득하는 <b>처치머니</b>, 그리고 도감 해금 보상(개당 통조림 <b>5개</b>)이 구현된 HTML 횡스크롤 디펜스입니다.
+          메(메탈) 속성은 기본 1대미지만 받지만 <b>크리티컬</b> 특성에겐 대미지를 온전히 받습니다.
+        </p>
+        <div class="flow-steps">
+          타이틀 → 시작 → 스테이지 선택 / 뽑기(통조림) / 도감 → 덱 구성 / 강화(XP) → 플레이 → 클리어 → 타이틀로 돌아가기
+        </div>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin-top:6px;">
+          <button class="btn-primary" id="btnStartGame" style="padding:12px 26px; font-size:1rem;">시작하기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 시작 후 로비 (스테이지 선택 / 뽑기 / 도감 / 덱 구성 / 강화) -->
+    <section class="screen" id="screen-lobby">
+      <div class="hub-tabs">
+        <button class="btn-ghost active-tab" data-tab="stage">🗺️ 스테이지 선택</button>
+        <button class="btn-ghost" data-tab="gacha">🎰 뽑기 (통조림)</button>
+        <button class="btn-ghost" data-tab="dex">📖 도감 (+5 통조림)</button>
+        <button class="btn-ghost" data-tab="deck">🃏 덱 구성</button>
+        <button class="btn-ghost" data-tab="upgrade">⚡ 강화 (XP)</button>
+      </div>
+
+      <!-- 탭 A: 스테이지 선택 -->
+      <div id="tab-stage" class="grid-cards"></div>
+
+      <!-- 탭 B: 뽑기 (통조림) -->
+      <div id="tab-gacha" class="gacha-box" style="display:none;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+          <div>
+            <h3 style="color:var(--cyan);">통조림 레어 뽑기</h3>
+            <p class="card-desc">새 유닛 획득 시 도감에 등록되며, 이미 보유한 유닛은 <b>+30 XP</b>로 환원됩니다.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-cyan" id="btnPullOne">1회 뽑기 (15 통조림)</button>
+            <button class="btn-gold" id="btnPullFive">5연속 뽑기 (70 통조림)</button>
+          </div>
+        </div>
+        <div class="gacha-results" id="gachaResults">
+          <div class="card-desc">뽑기 버튼을 눌러 새로운 고양이 유닛을 획득해 보세요!</div>
+        </div>
+      </div>
+
+      <!-- 탭 C: 도감 (하나 열 때마다 통조림 5개) -->
+      <div id="tab-dex" style="display:none; flex-direction:column; gap:10px;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+          <p class="card-desc">미열람 도감 카드를 <b>열람(열기)</b>할 때마다 <b style="color:var(--cyan);">통조림 5개</b>가 지급됩니다.</p>
+          <span class="tag" id="dexProgressLabel">도감 열람: 0 / 0</span>
+        </div>
+        <div id="dexList" class="grid-cards"></div>
+      </div>
+
+      <!-- 탭 D: 덱 구성 -->
+      <div id="tab-deck" style="display:none; flex-direction:column; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h3 style="color:var(--gold);">출격 덱 (최대 5슬롯)</h3>
+          <button class="btn-primary" id="btnEnterBattleFromDeck">선택 스테이지 출격 →</button>
+        </div>
+        <div class="deck-strip" id="deckSlots"></div>
+        <h3 style="color:var(--cyan);">보유 아군 목록 (클릭하여 덱 편성/해제)</h3>
+        <div class="grid-cards" id="ownedUnitsForDeck"></div>
+      </div>
+
+      <!-- 탭 E: 강화 (XP) -->
+      <div id="tab-upgrade" style="display:none; flex-direction:column; gap:12px;">
+        <h3 style="color:var(--gold);">XP 유닛 & 일꾼냥이 강화</h3>
+        <div class="grid-cards" id="upgradeList"></div>
+      </div>
+    </section>
+
+    <!-- 3. 플레이 (전투) -->
+    <section class="screen" id="screen-battle">
+      <div class="battle-hud">
+        <div>
+          <strong id="battleStageTitle" style="color:var(--cyan);">스테이지 1</strong>
+          <span class="card-desc" id="battleStageTarget" style="margin-left:8px;"></span>
+        </div>
+        <div class="money-display">💰 머니: <span id="battleMoney">0</span> / <span id="battleMaxMoney">500</span></div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-gold" id="btnUpgradeWallet">지갑 Lv.<span id="walletLvText">1</span> (<span id="walletCostText">100</span>)</button>
+          <button class="btn-ghost" id="btnRetreatLobby">퇴각</button>
+        </div>
+      </div>
+
+      <canvas id="battleCanvas" width="1040" height="330"></canvas>
+
+      <div class="spawn-bar" id="spawnBar"></div>
+
+      <div class="battle-log" id="battleLog"></div>
+    </section>
+
+    <!-- 4. 클리어 -->
+    <section class="screen" id="screen-clear">
+      <div class="clear-box">
+        <h2>🎉 스테이지 클리어!</h2>
+        <p id="clearSummary" style="font-size:1rem; line-height:1.6;"></p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:8px;">
+          <button class="btn-primary" id="btnClearToLobby">로비(덱/강화/뽑기)로</button>
+          <button class="btn-gold" id="btnClearToTitle">타이틀로 돌아가기</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 속성 클래스 (Attribute) — 빨, 떠, 검, 메, 천, 에, 좀, 고, 악, 무
+    // =========================================================================
+    const ATTRIBUTE_CODES = ["빨", "떠", "검", "메", "천", "에", "좀", "고", "악", "무"];
+    const ATTRIBUTE_NAMES = {
+      "빨": "빨간 적",
+      "떠": "떠 있는 적",
+      "검": "검은 적",
+      "메": "메탈 적",
+      "천": "천사 적",
+      "에": "에이리언",
+      "좀": "좀비",
+      "고": "고대종",
+      "악": "악마",
+      "무": "무속성"
+    };
+    const ATTRIBUTE_COLORS = {
+      "빨": "#ff3b30", // 빨강
+      "떠": "#34c759", // 초록
+      "검": "#1c1e26", // 검정
+      "메": "#9ca3af", // 회색
+      "천": "#ffd60a", // 노랑
+      "에": "#38bdf8", // 하늘색
+      "좀": "#a855f7", // 보라
+      "고": "#14532d", // 진한 초록
+      "악": "#1e3a8a", // 남색
+      "무": "#ffffff"  // 흰색
+    };
+
+    class Attribute {
+      constructor(code) {
+        if (!ATTRIBUTE_CODES.includes(code)) {
+          throw new Error(`알 수 없는 속성 코드: ${code}`);
+        }
+        this.code = code;
+        this.name = ATTRIBUTE_NAMES[code];
+        this.color = ATTRIBUTE_COLORS[code];
+      }
+
+      static getColor(code) {
+        return ATTRIBUTE_COLORS[code] || "#eef1ff";
+      }
+
+      static renderBadges(attrs) {
+        return attrs
+          .map((code) => {
+            const color = Attribute.getColor(code);
+            const isLightBg = code === "천" || code === "무" || code === "에" || code === "떠";
+            const textColor = isLightBg ? "#0e111a" : "#ffffff";
+            const borderColor = code === "검" ? "#64748b" : color;
+            return `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:0.72rem;font-weight:800;background:${color};color:${textColor};border:1px solid ${borderColor};">${code}</span>`;
+          })
+          .join(" ");
+      }
+
+      // 같은 속성을 공유할 때 추가 대미지 배율 계산
+      static getSameAttributeBonusMultiplier(attackerAttrs, defenderAttrs) {
+        const matched = attackerAttrs.filter((a) => defenderAttrs.includes(a));
+        if (matched.length === 0) return { mult: 1.0, matched: [] };
+        return { mult: 1.35 + (matched.length - 1) * 0.15, matched };
+      }
+    }
+
+    // =========================================================================
+    // 2. 특성 클래스 (Trait) — 초대미지(3배), 극대미지(7배), 정지, 크리티컬
+    //    * 특성은 같은 속성 공유 시에만 발동
+    //    * 메(메탈) 속성은 일반 공격 1 고정, 크리티컬 특성은 대미지를 온전히 입힘
+    // =========================================================================
+    const TRAIT_TYPES = ["초대미지", "극대미지", "정지", "크리티컬"];
+
+    class Trait {
+      constructor(type, options = {}) {
+        if (!TRAIT_TYPES.includes(type)) {
+          throw new Error(`알 수 없는 특성 타입: ${type}`);
+        }
+        this.type = type;
+        this.chance = options.chance ?? 0.35;
+        this.freezeDuration = options.freezeDuration ?? 1.4;
+      }
+
+      static evaluateAttack(attacker, defender, baseDamage) {
+        const defenderIsMetal = defender.attributes.includes("메");
+        const matchedAttr = Attribute.getSameAttributeBonusMultiplier(attacker.attributes, defender.attributes);
+        const sharesSameAttribute = matchedAttr.matched.length > 0;
+
+        let mult = 1.0;
+        let isCritical = false;
+        let appliedFreeze = 0;
+        const notes = [];
+
+        if (sharesSameAttribute) {
+          mult *= matchedAttr.mult;
+          notes.push(`동일속성(${matchedAttr.matched.join(",")}) x${matchedAttr.mult.toFixed(2)}`);
+        }
+
+        const hasSuperDamage = attacker.traits.includes("초대미지");
+        const hasExtremeDamage = attacker.traits.includes("극대미지");
+        const hasFreeze = attacker.traits.includes("정지");
+        const hasCritical = attacker.traits.includes("크리티컬");
+
+        // 특성은 같은 속성(sharesSameAttribute)을 공유할 때만 발동
+        if (sharesSameAttribute) {
+          if (hasSuperDamage) {
+            mult *= 3.0;
+            notes.push("초대미지 x3");
+          }
+          if (hasExtremeDamage) {
+            mult *= 7.0;
+            notes.push("극대미지 x7");
+          }
+          if (hasCritical && Math.random() < 0.45) {
+            isCritical = true;
+            mult *= 2.0;
+            notes.push("크리티컬!");
+          }
+          if (hasFreeze && Math.random() < 0.35) {
+            appliedFreeze = 1.35;
+            notes.push("정지!");
+          }
+        }
+
+        // 메(메탈) 속성 처리: 적(enemy)이 가진 메탈만 기본 1 대미지 방어 (아군 메탈은 정상 피해), 크리티컬 특성은 대미지를 온전히 입힘
+        if (defenderIsMetal && defender.side === "enemy") {
+          if (isCritical) {
+            const fullDmg = Math.max(1, Math.round(baseDamage * mult));
+            notes.push("메탈 크리티컬 관통!");
+            return { damage: fullDmg, appliedFreeze, isCritical, notes };
+          }
+          notes.push("메탈 방어(1)");
+          return { damage: 1, appliedFreeze, isCritical: false, notes };
+        }
+
+        return {
+          damage: Math.max(1, Math.round(baseDamage * mult)),
+          appliedFreeze,
+          isCritical,
+          notes
+        };
+      }
+    }
+
+    // =========================================================================
+    // 3. 처치머니 클래스 (KillRewardMoney) — 상대를 잡을 때 나오는 돈
+    // =========================================================================
+    class KillRewardMoney {
+      constructor(baseAmount, bonusMultiplier = 1.0) {
+        this.baseAmount = baseAmount;
+        this.bonusMultiplier = bonusMultiplier;
+      }
+
+      collect(stageScale = 1.0) {
+        return Math.max(5, Math.round(this.baseAmount * this.bonusMultiplier * stageScale));
+      }
+    }
+
+    // =========================================================================
+    // 4. 도감 클래스 (Encyclopedia) — 하나 열 때마다 통조림 5개 지급
+    // =========================================================================
+    class Encyclopedia {
+      constructor(entries, canRewardPerOpen = 5) {
+        this.entries = entries;
+        this.canRewardPerOpen = canRewardPerOpen;
+        this.openedIds = new Set();
+      }
+
+      openEntry(id, gameState) {
+        if (this.openedIds.has(id)) {
+          return { openedNew: false, cansEarned: 0 };
+        }
+        this.openedIds.add(id);
+        gameState.cans += this.canRewardPerOpen;
+        return { openedNew: true, cansEarned: this.canRewardPerOpen };
+      }
+
+      isOpened(id) {
+        return this.openedIds.has(id);
+      }
+    }
+
+    // =========================================================================
+    // 5. 유닛 & 스테이지 카탈로그 정의
+    // =========================================================================
+    const UNIT_CATALOG = [
+      {
+        id: "cat_basic",
+        name: "기본 고양이",
+        side: "ally",
+        cost: 50,
+        hp: 140,
+        atk: 22,
+        speed: 56,
+        range: 34,
+        cooldown: 1.0,
+        attributes: ["빨", "무"],
+        traits: [],
+        desc: "빠르게 전진하는 기본 전사. 빨·무 속성에 동일속성 추가 대미지를 줍니다."
+      },
+      {
+        id: "cat_crit_hunter",
+        name: "크리티컬 냥이",
+        side: "ally",
+        cost: 120,
+        hp: 190,
+        atk: 38,
+        speed: 48,
+        range: 42,
+        cooldown: 1.25,
+        attributes: ["메", "검"],
+        traits: ["크리티컬"],
+        desc: "같은 속성 대상에게 크리티컬 특성이 발동하며, 메(메탈) 적에게 크리티컬 시 대미지를 온전히 입힙니다."
+      },
+      {
+        id: "cat_super_blaster",
+        name: "초대미지 포냥",
+        side: "ally",
+        cost: 180,
+        hp: 210,
+        atk: 54,
+        speed: 38,
+        range: 115,
+        cooldown: 1.6,
+        attributes: ["빨", "떠", "에"],
+        traits: ["초대미지"],
+        desc: "원거리 포격과 초대미지(3배) 특성으로 같은 속성(빨·떠·에)에 강력한 타격을 줍니다."
+      },
+      {
+        id: "cat_freeze_mage",
+        name: "빙결 마법냥",
+        side: "ally",
+        cost: 160,
+        hp: 175,
+        atk: 32,
+        speed: 42,
+        range: 105,
+        cooldown: 1.4,
+        attributes: ["천", "악", "좀"],
+        traits: ["정지"],
+        desc: "같은 속성 대상에게 정지 특성이 발동해 적의 이동과 공격을 일시 정지시킵니다."
+      },
+      {
+        id: "cat_extreme_god",
+        name: "극대미지 신냥",
+        side: "ally",
+        cost: 280,
+        hp: 340,
+        atk: 82,
+        speed: 40,
+        range: 70,
+        cooldown: 1.5,
+        attributes: ["고", "천", "빨", "메"],
+        traits: ["극대미지", "크리티컬"],
+        desc: "같은 속성 대상에게 극대미지(7배)와 크리티컬을 발동하는 최상위 결전 병기입니다."
+      }
+    ];
+
+    const ENEMY_CATALOG = [
+      {
+        id: "en_red_doge",
+        name: "빨간 멍뭉이",
+        side: "enemy",
+        hp: 120,
+        atk: 18,
+        speed: 46,
+        range: 34,
+        cooldown: 1.1,
+        attributes: ["빨"],
+        traits: [],
+        rewardMoney: 45,
+        desc: "빨 속성 돌격형 적. 처치 시 처치머니를 남깁니다."
+      },
+      {
+        id: "en_metal_seal",
+        name: "메탈 물개",
+        side: "enemy",
+        hp: 45,
+        atk: 24,
+        speed: 40,
+        range: 38,
+        cooldown: 1.2,
+        attributes: ["메"],
+        traits: [],
+        rewardMoney: 95,
+        desc: "메(메탈) 속성 적. 일반 공격은 1만 받지만 크리티컬 특성에겐 대미지를 온전히 받습니다."
+      },
+      {
+        id: "en_float_owl",
+        name: "떠다니는 부엉이",
+        side: "enemy",
+        hp: 190,
+        atk: 28,
+        speed: 44,
+        range: 95,
+        cooldown: 1.45,
+        attributes: ["떠", "천"],
+        traits: ["정지"],
+        rewardMoney: 80,
+        desc: "떠·천 속성의 원거리 견제형 적입니다."
+      },
+      {
+        id: "en_dark_demon",
+        name: "심연의 악마냥",
+        side: "enemy",
+        hp: 320,
+        atk: 42,
+        speed: 36,
+        range: 64,
+        cooldown: 1.35,
+        attributes: ["검", "악", "좀", "고"],
+        traits: ["초대미지"],
+        rewardMoney: 140,
+        desc: "다중 속성과 초대미지(3배) 특성을 지닌 강적입니다."
+      }
+    ];
+
+    const STAGES = [
+      {
+        id: 1,
+        name: "스테이지 1: 붉은 초원 & 메탈 초소",
+        baseHp: 500,
+        rewardXp: 90,
+        rewardCans: 10,
+        spawnInterval: 2.3,
+        enemyPool: ["en_red_doge", "en_metal_seal"]
+      },
+      {
+        id: 2,
+        name: "스테이지 2: 천공의 떠다니는 성벽",
+        baseHp: 800,
+        rewardXp: 140,
+        rewardCans: 15,
+        spawnInterval: 2.0,
+        enemyPool: ["en_red_doge", "en_metal_seal", "en_float_owl"]
+      },
+      {
+        id: 3,
+        name: "스테이지 3: 심연의 악마 요새",
+        baseHp: 1200,
+        rewardXp: 220,
+        rewardCans: 25,
+        spawnInterval: 1.75,
+        enemyPool: ["en_metal_seal", "en_float_owl", "en_dark_demon"]
+      }
+    ];
+
+    // =========================================================================
+    // 6. 게임 상태 및 화면 전환 관리
+    // =========================================================================
+    const allDexEntries = [
+      ...UNIT_CATALOG.map((u) => ({ ...u, category: "아군 유닛" })),
+      ...ENEMY_CATALOG.map((e) => ({ ...e, category: "적 캐릭터" }))
+    ];
+
+    const gameState = {
+      cans: 30,
+      xp: 120,
+      clearedStages: new Set(),
+      selectedStageId: 1,
+      ownedUnitIds: ["cat_basic", "cat_crit_hunter", "cat_freeze_mage"],
+      deckIds: ["cat_basic", "cat_crit_hunter", "cat_freeze_mage"],
+      unitLevels: {
+        cat_basic: 1,
+        cat_crit_hunter: 1,
+        cat_super_blaster: 1,
+        cat_freeze_mage: 1,
+        cat_extreme_god: 1
+      },
+      encyclopedia: new Encyclopedia(allDexEntries, 5),
+      lastClearInfo: null
+    };
+
+    function showScreen(screenId) {
+      document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+      document.getElementById(`screen-${screenId}`).classList.add("active");
+      syncHeaderUI();
+      if (screenId === "lobby") {
+        renderLobby();
+      } else if (screenId === "clear" && gameState.lastClearInfo) {
+        const info = gameState.lastClearInfo;
+        document.getElementById("clearSummary").innerHTML =
+          `<b>${info.stageName}</b> 돌파 완료!<br>` +
+          `획득 보상: <b style="color:var(--gold);">+${info.xp} XP</b> · <b style="color:var(--cyan);">+${info.cans} 통조림</b> · 누적 처치머니 획득: <b style="color:var(--gold);">$${info.totalKillMoney}</b>`;
+      }
+    }
+
+    function syncHeaderUI() {
+      document.getElementById("uiCans").textContent = gameState.cans;
+      document.getElementById("uiXp").textContent = gameState.xp;
+      document.getElementById("uiStageProgress").textContent = `${gameState.clearedStages.size} / ${STAGES.length}`;
+    }
+
+    // =========================================================================
+    // 7. 로비 UI (스테이지 선택 / 뽑기 / 도감 / 덱 구성 / 강화)
+    // =========================================================================
+    let currentTab = "stage";
+
+    document.querySelectorAll(".hub-tabs button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentTab = btn.dataset.tab;
+        document.querySelectorAll(".hub-tabs button").forEach((b) => b.classList.remove("active-tab"));
+        btn.classList.add("active-tab");
+        renderLobby();
+      });
+    });
+
+    function renderLobby() {
+      ["stage", "gacha", "dex", "deck", "upgrade"].forEach((t) => {
+        const el = document.getElementById(`tab-${t}`);
+        el.style.display = t === currentTab ? (t === "stage" || t === "deck" || t === "upgrade" ? "grid" : "flex") : "none";
+        if (t === "deck" || t === "upgrade") {
+          el.style.display = t === currentTab ? "flex" : "none";
+        }
+      });
+
+      if (currentTab === "stage") renderStages();
+      if (currentTab === "dex") renderEncyclopedia();
+      if (currentTab === "deck") renderDeckTab();
+      if (currentTab === "upgrade") renderUpgradeTab();
+    }
+
+    function renderStages() {
+      const container = document.getElementById("tab-stage");
+      container.innerHTML = "";
+      STAGES.forEach((st) => {
+        const isCleared = gameState.clearedStages.has(st.id);
+        const isSelected = gameState.selectedStageId === st.id;
+        const div = document.createElement("div");
+        div.className = "card";
+        if (isSelected) div.style.borderColor = "var(--gold)";
+        div.innerHTML = `
+          <div class="card-top">
+            <span class="card-title">${st.name}</span>
+            <span class="tag">${isCleared ? "클리어 완료" : "미클리어"}</span>
+          </div>
+          <div class="card-desc">적 기지 HP: ${st.baseHp} · 보상: +${st.rewardXp} XP / +${st.rewardCans} 통조림</div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="btn-ghost" data-select="${st.id}">선택 (${isSelected ? "선택됨" : "선택"})</button>
+            <button class="btn-primary" data-play="${st.id}">플레이</button>
+          </div>
+        `;
+        div.querySelector(`[data-select="${st.id}"]`).addEventListener("click", () => {
+          gameState.selectedStageId = st.id;
+          renderStages();
+        });
+        div.querySelector(`[data-play="${st.id}"]`).addEventListener("click", () => {
+          gameState.selectedStageId = st.id;
+          startBattle(st.id);
+        });
+        container.appendChild(div);
+      });
+    }
+
+    function pullGacha(count, cost) {
+      if (gameState.cans < cost) {
+        alert("통조림이 부족합니다! 도감을 열거나 스테이지를 클리어해 통조림을 모아보세요.");
+        return;
+      }
+      gameState.cans -= cost;
+      const resultsEl = document.getElementById("gachaResults");
+      resultsEl.innerHTML = "";
+
+      for (let i = 0; i < count; i++) {
+        const picked = UNIT_CATALOG[Math.floor(Math.random() * UNIT_CATALOG.length)];
+        const isNew = !gameState.ownedUnitIds.includes(picked.id);
+        const itemCard = document.createElement("div");
+        itemCard.className = "gacha-item";
+
+        if (isNew) {
+          gameState.ownedUnitIds.push(picked.id);
+          if (gameState.deckIds.length < 5) {
+            gameState.deckIds.push(picked.id);
+          }
+          itemCard.innerHTML = `
+            <strong>${picked.name}</strong>
+            <span class="tag">NEW 획득!</span>
+            <span class="card-desc">속성: ${picked.attributes.join(", ")} | 특성: ${picked.traits.join(", ") || "없음"}</span>
+          `;
+        } else {
+          gameState.xp += 30;
+          itemCard.innerHTML = `
+            <strong>${picked.name}</strong>
+            <span class="tag trait">중복 → +30 XP</span>
+            <span class="card-desc">속성: ${picked.attributes.join(", ")}</span>
+          `;
+        }
+        resultsEl.appendChild(itemCard);
+      }
+      syncHeaderUI();
+    }
+
+    document.getElementById("btnPullOne").addEventListener("click", () => pullGacha(1, 15));
+    document.getElementById("btnPullFive").addEventListener("click", () => pullGacha(5, 70));
+
+    function renderEncyclopedia() {
+      const listEl = document.getElementById("dexList");
+      listEl.innerHTML = "";
+      document.getElementById("dexProgressLabel").textContent =
+        `도감 열람: ${gameState.encyclopedia.openedIds.size} / ${gameState.encyclopedia.entries.length}`;
+
+      gameState.encyclopedia.entries.forEach((entry) => {
+        const opened = gameState.encyclopedia.isOpened(entry.id);
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="card-top">
+            <span class="card-title">${entry.name}</span>
+            <span class="tag">${entry.category}</span>
+          </div>
+          <div class="stat-line" style="align-items:center;">
+            <span>속성: ${Attribute.renderBadges(entry.attributes)}</span>
+            <span>특성: <b>${entry.traits.length ? entry.traits.join(", ") : "없음"}</b></span>
+          </div>
+          ${entry.rewardMoney ? `<div class="stat-line"><span style="color:var(--gold);">처치머니: $${entry.rewardMoney}</span></div>` : ""}
+          <div class="card-desc">${opened ? entry.desc : "열람 시 상세 정보와 통조림 5개가 지급됩니다."}</div>
+          <button class="${opened ? "btn-ghost" : "btn-cyan"}" style="margin-top:auto;">
+            ${opened ? "열람 완료" : "도감 열기 (+5 통조림)"}
+          </button>
+        `;
+        const btn = card.querySelector("button");
+        btn.addEventListener("click", () => {
+          const res = gameState.encyclopedia.openEntry(entry.id, gameState);
+          syncHeaderUI();
+          renderEncyclopedia();
+          if (res.openedNew) {
+            alert(`[${entry.name}] 도감을 열어 통조림 ${res.cansEarned}개를 획득했습니다!`);
+          }
+        });
+        listEl.appendChild(card);
+      });
+    }
+
+    function renderDeckTab() {
+      const slotsEl = document.getElementById("deckSlots");
+      slotsEl.innerHTML = "";
+
+      for (let i = 0; i < 5; i++) {
+        const uid = gameState.deckIds[i];
+        const unit = UNIT_CATALOG.find((u) => u.id === uid);
+        const slot = document.createElement("div");
+        slot.className = "deck-slot";
+        if (unit) {
+          slot.innerHTML = `
+            <div>
+              <div style="font-weight:800; font-size:0.88rem;">${i + 1}. ${unit.name}</div>
+              <div style="font-size:0.74rem; margin-top:3px;">${Attribute.renderBadges(unit.attributes)}</div>
+              <div style="font-size:0.74rem; color:var(--pink);">특성: ${unit.traits.join(", ") || "-"}</div>
+            </div>
+            <button class="btn-ghost" style="padding:5px 8px; font-size:0.75rem;">해제</button>
+          `;
+          slot.querySelector("button").addEventListener("click", () => {
+            if (gameState.deckIds.length <= 1) {
+              alert("최소 1마리 이상의 유닛이 덱에 있어야 합니다.");
+              return;
+            }
+            gameState.deckIds.splice(i, 1);
+            renderDeckTab();
+          });
+        } else {
+          slot.innerHTML = `<span class="card-desc" style="margin:auto;">빈 슬롯 ${i + 1}</span>`;
+        }
+        slotsEl.appendChild(slot);
+      }
+
+      const ownedEl = document.getElementById("ownedUnitsForDeck");
+      ownedEl.innerHTML = "";
+      gameState.ownedUnitIds.forEach((uid) => {
+        const unit = UNIT_CATALOG.find((u) => u.id === uid);
+        const inDeck = gameState.deckIds.includes(uid);
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="card-top">
+            <span class="card-title">${unit.name}</span>
+            <span class="tag">${inDeck ? "편성됨" : "대기"}</span>
+          </div>
+          <div class="stat-line" style="align-items:center;">
+            <span>코스트: $${unit.cost}</span>
+            <span>${Attribute.renderBadges(unit.attributes)}</span>
+          </div>
+          <div class="stat-line">
+            <span>특성: ${unit.traits.join(", ") || "없음"}</span>
+          </div>
+          <button class="${inDeck ? "btn-ghost" : "btn-primary"}" style="margin-top:auto;">
+            ${inDeck ? "덱에서 빼기" : "덱에 넣기"}
+          </button>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (inDeck) {
+            if (gameState.deckIds.length <= 1) {
+              alert("최소 1마리 이상의 유닛이 필요합니다.");
+              return;
+            }
+            gameState.deckIds = gameState.deckIds.filter((id) => id !== uid);
+          } else {
+            if (gameState.deckIds.length >= 5) {
+              alert("덱은 최대 5슬롯까지 편성할 수 있습니다.");
+              return;
+            }
+            gameState.deckIds.push(uid);
+          }
+          renderDeckTab();
+        });
+        ownedEl.appendChild(card);
+      });
+    }
+
+    function renderUpgradeTab() {
+      const listEl = document.getElementById("upgradeList");
+      listEl.innerHTML = "";
+
+      gameState.ownedUnitIds.forEach((uid) => {
+        const unit = UNIT_CATALOG.find((u) => u.id === uid);
+        const lv = gameState.unitLevels[uid] || 1;
+        const cost = lv * 50;
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="card-top">
+            <span class="card-title">${unit.name} (Lv.${lv})</span>
+            <div>${Attribute.renderBadges(unit.attributes)}</div>
+          </div>
+          <div class="stat-line">
+            <span>HP: ${Math.round(unit.hp * (1 + (lv - 1) * 0.2))}</span>
+            <span>ATK: ${Math.round(unit.atk * (1 + (lv - 1) * 0.22))}</span>
+          </div>
+          <button class="btn-gold" style="margin-top:auto;" ${gameState.xp < cost ? "disabled" : ""}>
+            강화 (${cost} XP)
+          </button>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (gameState.xp < cost) return;
+          gameState.xp -= cost;
+          gameState.unitLevels[uid] = lv + 1;
+          syncHeaderUI();
+          renderUpgradeTab();
+        });
+        listEl.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // 8. 전투 엔진 (속성, 특성, 메탈 크리티컬 관통, 처치머니)
+    // =========================================================================
+    const canvas = document.getElementById("battleCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let battle = null;
+    let rafId = null;
+    let lastFrameTime = 0;
+
+    function pushBattleLog(msg) {
+      if (!battle) return;
+      const logEl = document.getElementById("battleLog");
+      const line = document.createElement("div");
+      line.textContent = msg;
+      logEl.prepend(line);
+    }
+
+    function startBattle(stageId) {
+      const stage = STAGES.find((s) => s.id === stageId) || STAGES[0];
+      gameState.selectedStageId = stage.id;
+
+      battle = {
+        stage,
+        money: 120,
+        walletLv: 1,
+        allyBaseHp: 600,
+        allyBaseMaxHp: 600,
+        enemyBaseHp: stage.baseHp,
+        enemyBaseMaxHp: stage.baseHp,
+        spawnTimer: 1.0,
+        totalKillMoney: 0,
+        units: [],
+        cooldowns: {},
+        floatingTexts: [],
+        ended: false
+      };
+
+      gameState.deckIds.forEach((uid) => {
+        battle.cooldowns[uid] = 0;
+      });
+
+      document.getElementById("battleStageTitle").textContent = stage.name;
+      document.getElementById("battleStageTarget").textContent = `적 기지 HP: ${stage.baseHp}`;
+      document.getElementById("battleLog").innerHTML = "";
+      pushBattleLog(`[전투 시작] ${stage.name} — 적을 처치하면 처치머니가 지급됩니다.`);
+
+      buildSpawnBar();
+      showScreen("battle");
+      lastFrameTime = performance.now();
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(battleLoop);
+    }
+
+    function getWalletUpgradeCost(lv) {
+      return lv * 100;
+    }
+
+    function getMaxMoney(lv) {
+      return 500 + (lv - 1) * 250;
+    }
+
+    function getMoneyIncomePerSec(lv) {
+      return 28 + (lv - 1) * 14;
+    }
+
+    function buildSpawnBar() {
+      const bar = document.getElementById("spawnBar");
+      bar.innerHTML = "";
+
+      gameState.deckIds.forEach((uid) => {
+        const tpl = UNIT_CATALOG.find((u) => u.id === uid);
+        if (!tpl) return;
+        const btn = document.createElement("button");
+        btn.className = "spawn-btn";
+        btn.dataset.uid = uid;
+        btn.innerHTML = `
+          <span>${tpl.name}</span>
+          <span class="cost">$${tpl.cost}</span>
+          <div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:center;">${Attribute.renderBadges(tpl.attributes)}</div>
+          <span style="font-size:0.68rem; color:var(--pink);">${tpl.traits.join(",") || "일반"}</span>
+        `;
+        btn.addEventListener("click", () => spawnAllyUnit(uid));
+        bar.appendChild(btn);
+      });
+    }
+
+    function spawnAllyUnit(uid) {
+      if (!battle || battle.ended) return;
+      const tpl = UNIT_CATALOG.find((u) => u.id === uid);
+      if (!tpl) return;
+      if (battle.money < tpl.cost) return;
+      if ((battle.cooldowns[uid] || 0) > 0) return;
+
+      const lv = gameState.unitLevels[uid] || 1;
+      battle.money -= tpl.cost;
+      battle.cooldowns[uid] = tpl.cooldown * 1.4;
+
+      battle.units.push({
+        id: `${uid}_${Math.random().toString(36).slice(2, 7)}`,
+        name: tpl.name,
+        side: "ally",
+        x: 110,
+        y: 235 + (Math.random() * 14 - 7),
+        hp: Math.round(tpl.hp * (1 + (lv - 1) * 0.2)),
+        maxHp: Math.round(tpl.hp * (1 + (lv - 1) * 0.2)),
+        atk: Math.round(tpl.atk * (1 + (lv - 1) * 0.22)),
+        speed: tpl.speed,
+        range: tpl.range,
+        attackTimer: 0.2,
+        freezeTimer: 0,
+        attributes: [...tpl.attributes],
+        traits: [...tpl.traits],
+        killReward: null
+      });
+    }
+
+    function spawnEnemyUnit() {
+      if (!battle || battle.ended) return;
+      const pool = battle.stage.enemyPool;
+      const eid = pool[Math.floor(Math.random() * pool.length)];
+      const tpl = ENEMY_CATALOG.find((e) => e.id === eid);
+      const scale = 1 + (battle.stage.id - 1) * 0.18;
+
+      battle.units.push({
+        id: `${eid}_${Math.random().toString(36).slice(2, 7)}`,
+        name: tpl.name,
+        side: "enemy",
+        x: 910,
+        y: 235 + (Math.random() * 14 - 7),
+        hp: Math.round(tpl.hp * scale),
+        maxHp: Math.round(tpl.hp * scale),
+        atk: Math.round(tpl.atk * scale),
+        speed: tpl.speed,
+        range: tpl.range,
+        attackTimer: 0.4,
+        freezeTimer: 0,
+        attributes: [...tpl.attributes],
+        traits: [...tpl.traits],
+        killReward: new KillRewardMoney(tpl.rewardMoney, 1.0)
+      });
+    }
+
+    function addFloatingText(x, y, text, color = "#ffd166") {
+      if (!battle) return;
+      battle.floatingTexts.push({ x, y, text, color, life: 1.0 });
+    }
+
+    function findTarget(unit) {
+      if (!battle) return null;
+      let best = null;
+      let bestDist = Infinity;
+
+      for (const other of battle.units) {
+        if (other.side === unit.side || other.hp <= 0) continue;
+        const dist = unit.side === "ally" ? other.x - unit.x : unit.x - other.x;
+        if (dist >= -20 && dist <= unit.range && Math.abs(dist) < bestDist) {
+          bestDist = Math.abs(dist);
+          best = other;
+        }
+      }
+      return best;
+    }
+
+    function updateBattle(dt) {
+      if (!battle || battle.ended) return;
+
+      const maxMoney = getMaxMoney(battle.walletLv);
+      battle.money = Math.min(maxMoney, battle.money + getMoneyIncomePerSec(battle.walletLv) * dt);
+
+      Object.keys(battle.cooldowns).forEach((k) => {
+        battle.cooldowns[k] = Math.max(0, battle.cooldowns[k] - dt);
+      });
+
+      battle.spawnTimer -= dt;
+      if (battle.spawnTimer <= 0) {
+        spawnEnemyUnit();
+        battle.spawnTimer = battle.stage.spawnInterval;
+      }
+
+      for (const u of battle.units) {
+        if (u.hp <= 0) continue;
+
+        if (u.freezeTimer > 0) {
+          u.freezeTimer = Math.max(0, u.freezeTimer - dt);
+          continue;
+        }
+
+        u.attackTimer = Math.max(0, u.attackTimer - dt);
+        const targetUnit = findTarget(u);
+
+        if (targetUnit) {
+          if (u.attackTimer <= 0) {
+            const evalRes = Trait.evaluateAttack(u, targetUnit, u.atk);
+            targetUnit.hp -= evalRes.damage;
+            if (evalRes.appliedFreeze > 0) {
+              targetUnit.freezeTimer = Math.max(targetUnit.freezeTimer, evalRes.appliedFreeze);
+            }
+            u.attackTimer = 1.1;
+
+            const tagStr = evalRes.notes.length ? ` [${evalRes.notes.join(" + ")}]` : "";
+            addFloatingText(
+              targetUnit.x,
+              targetUnit.y - 24,
+              `-${evalRes.damage}${evalRes.isCritical ? " CRIT!" : ""}`,
+              evalRes.isCritical ? "#ff6b9d" : "#eef1ff"
+            );
+            pushBattleLog(`${u.name} → ${targetUnit.name}: ${evalRes.damage} 대미지${tagStr}`);
+          }
+          continue;
+        }
+
+        // 적 기지 / 아군 기지 사거리 체크
+        if (u.side === "ally" && 920 - u.x <= u.range) {
+          if (u.attackTimer <= 0) {
+            battle.enemyBaseHp = Math.max(0, battle.enemyBaseHp - u.atk);
+            u.attackTimer = 1.1;
+            addFloatingText(910, 175, `-${u.atk}`, "#5ce1e6");
+          }
+          continue;
+        }
+
+        if (u.side === "enemy" && u.x - 110 <= u.range) {
+          if (u.attackTimer <= 0) {
+            battle.allyBaseHp = Math.max(0, battle.allyBaseHp - u.atk);
+            u.attackTimer = 1.1;
+            addFloatingText(110, 175, `-${u.atk}`, "#ff5964");
+          }
+          continue;
+        }
+
+        // 전진 이동
+        u.x += (u.side === "ally" ? 1 : -1) * u.speed * dt;
+      }
+
+      // 사망 처리 및 처치머니 지급
+      const survivors = [];
+      for (const u of battle.units) {
+        if (u.hp <= 0) {
+          if (u.side === "enemy" && u.killReward) {
+            const gain = u.killReward.collect(1 + (battle.stage.id - 1) * 0.15);
+            battle.money = Math.min(maxMoney, battle.money + gain);
+            battle.totalKillMoney += gain;
+            addFloatingText(u.x, u.y - 38, `처치머니 +$${gain}`, "#ffd166");
+            pushBattleLog(`💰 [${u.name}] 처치! 처치머니 +$${gain} 획득`);
+          }
+        } else {
+          survivors.push(u);
+        }
+      }
+      battle.units = survivors;
+
+      // 플로팅 텍스트 갱신
+      battle.floatingTexts = battle.floatingTexts.filter((ft) => {
+        ft.y -= 26 * dt;
+        ft.life -= dt;
+        return ft.life > 0;
+      });
+
+      // HUD 갱신
+      document.getElementById("battleMoney").textContent = Math.floor(battle.money);
+      document.getElementById("battleMaxMoney").textContent = maxMoney;
+      document.getElementById("walletLvText").textContent = battle.walletLv;
+      const wCost = getWalletUpgradeCost(battle.walletLv);
+      document.getElementById("walletCostText").textContent = wCost;
+      document.getElementById("btnUpgradeWallet").disabled = battle.money < wCost;
+
+      document.querySelectorAll(".spawn-btn").forEach((btn) => {
+        const uid = btn.dataset.uid;
+        const tpl = UNIT_CATALOG.find((u) => u.id === uid);
+        const cd = battle.cooldowns[uid] || 0;
+        btn.disabled = battle.money < tpl.cost || cd > 0;
+      });
+
+      // 승패 판정
+      if (battle.enemyBaseHp <= 0) {
+        battle.ended = true;
+        gameState.clearedStages.add(battle.stage.id);
+        gameState.xp += battle.stage.rewardXp;
+        gameState.cans += battle.stage.rewardCans;
+        gameState.lastClearInfo = {
+          stageName: battle.stage.name,
+          xp: battle.stage.rewardXp,
+          cans: battle.stage.rewardCans,
+          totalKillMoney: battle.totalKillMoney
+        };
+        syncHeaderUI();
+        showScreen("clear");
+      } else if (battle.allyBaseHp <= 0) {
+        battle.ended = true;
+        alert("아군 기지가 파괴되었습니다! 덱을 정비하거나 강화 후 다시 도전해 보세요.");
+        showScreen("lobby");
+      }
+    }
+
+    function renderBattle() {
+      if (!battle) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 하늘 & 땅
+      ctx.fillStyle = "#1d2742";
+      ctx.fillRect(0, 0, canvas.width, 265);
+      ctx.fillStyle = "#2d5a3c";
+      ctx.fillRect(0, 265, canvas.width, 65);
+
+      // 아군 기지
+      ctx.fillStyle = "#4ea8de";
+      ctx.fillRect(55, 145, 55, 120);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillText(`아군 ${battle.allyBaseHp}`, 56, 136);
+
+      // 적 기지
+      ctx.fillStyle = "#e63946";
+      ctx.fillRect(925, 145, 55, 120);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(`적기지 ${battle.enemyBaseHp}`, 920, 136);
+
+      // 유닛 렌더링 (속성 색상 마커 표시, 속성 이름 텍스트 미표기)
+      for (const u of battle.units) {
+        ctx.save();
+        ctx.fillStyle = u.side === "ally" ? "#2b334e" : "#3d2238";
+        if (u.freezeTimer > 0) ctx.fillStyle = "#1f4e5f";
+        ctx.beginPath();
+        ctx.roundRect(u.x - 16, u.y - 24, 32, 32, 8);
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = Attribute.getColor(u.attributes[0]);
+        ctx.stroke();
+
+        // 아이콘 하단 속성 색상 스트립
+        const attrCount = u.attributes.length;
+        const barW = 28 / attrCount;
+        u.attributes.forEach((code, idx) => {
+          ctx.fillStyle = Attribute.getColor(code);
+          ctx.fillRect(u.x - 14 + idx * barW, u.y + 1, barW, 5);
+        });
+
+        // HP 바
+        const hpRatio = Math.max(0, u.hp / u.maxHp);
+        ctx.fillStyle = "#11131c";
+        ctx.fillRect(u.x - 18, u.y - 34, 36, 5);
+        ctx.fillStyle = u.side === "ally" ? "#58d68d" : "#ff5964";
+        ctx.fillRect(u.x - 18, u.y - 34, 36 * hpRatio, 5);
+        ctx.restore();
+      }
+
+      // 플로팅 텍스트
+      for (const ft of battle.floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.fillStyle = ft.color;
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+    }
+
+    function battleLoop(now) {
+      const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+      lastFrameTime = now;
+
+      if (document.getElementById("screen-battle").classList.contains("active")) {
+        updateBattle(dt);
+        renderBattle();
+        rafId = requestAnimationFrame(battleLoop);
+      }
+    }
+
+    document.getElementById("btnUpgradeWallet").addEventListener("click", () => {
+      if (!battle || battle.ended) return;
+      const cost = getWalletUpgradeCost(battle.walletLv);
+      if (battle.money < cost) return;
+      battle.money -= cost;
+      battle.walletLv += 1;
+      pushBattleLog(`일꾼냥이 지갑 Lv.${battle.walletLv} 강화! 최대 머니 ${getMaxMoney(battle.walletLv)}`);
+    });
+
+    document.getElementById("btnRetreatLobby").addEventListener("click", () => {
+      if (battle) battle.ended = true;
+      showScreen("lobby");
+    });
+
+    // =========================================================================
+    // 9. 화면 흐름 버튼 연결 (타이틀 ↔ 로비 ↔ 플레이 ↔ 클리어)
+    // =========================================================================
+    document.getElementById("btnStartGame").addEventListener("click", () => {
+      currentTab = "stage";
+      document.querySelectorAll(".hub-tabs button").forEach((b) => {
+        b.classList.toggle("active-tab", b.dataset.tab === "stage");
+      });
+      showScreen("lobby");
+    });
+
+    document.getElementById("btnEnterBattleFromDeck").addEventListener("click", () => {
+      startBattle(gameState.selectedStageId);
+    });
+
+    document.getElementById("btnClearToLobby").addEventListener("click", () => {
+      currentTab = "deck";
+      document.querySelectorAll(".hub-tabs button").forEach((b) => {
+        b.classList.toggle("active-tab", b.dataset.tab === "deck");
+      });
+      showScreen("lobby");
+    });
+
+    document.getElementById("btnClearToTitle").addEventListener("click", () => {
+      showScreen("title");
+    });
+
+    document.getElementById("btnGoTitleHeader").addEventListener("click", () => {
+      if (battle) battle.ended = true;
+      showScreen("title");
+    });
+
+    syncHeaderUI();
+  </script>
+</body>
+</html>
