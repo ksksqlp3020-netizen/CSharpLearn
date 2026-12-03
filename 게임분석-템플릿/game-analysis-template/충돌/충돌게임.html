@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>수제비 연쇄 충돌 돌던지기 게임 (조인트 로프 물리법칙 적용)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+      --danger: #fb7185;
+      --success: #34d399;
+      --rope: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: radial-gradient(circle at top, #1e293b, var(--bg) 75%);
+      color: var(--text);
+      font-family: "Pretendard", "Noto Sans KR", -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 12px;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 980px;
+      background: var(--panel);
+      border: 1px solid #475569;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .title h1 {
+      font-size: 1.25rem;
+      color: var(--gold);
+    }
+    .title p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .control-box {
+      background: var(--panel-2);
+      border: 1px solid #475569;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .control-box input[type="range"] {
+      width: 82px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .control-box input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--success);
+      cursor: pointer;
+    }
+    button {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid #64748b;
+    }
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+    .hud span b { color: var(--gold); }
+    canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 12px;
+      border: 2px solid #475569;
+      background: #0b1324;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 8px 14px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="title">
+        <h1>🥣 수제비 연쇄 충돌 돌던지기 — 조인트 로프 물리법칙 적용</h1>
+        <p>투척대 앵커와 공 사이(및 연쇄된 공 사이)에 <b>거리 제약 조인트 로프</b>가 연결되어 늘어날 때만 장력·반동과 스윙 모멘텀을 전달합니다.</p>
+      </div>
+      <div class="controls">
+        <div class="control-box">
+          <input id="toggleRope" type="checkbox" checked />
+          <label for="toggleRope"><b>로프 조인트 활성</b></label>
+        </div>
+        <div class="control-box">
+          <input id="toggleHitbox" type="checkbox" checked />
+          <label for="toggleHitbox"><b>SAT 범위 표시</b></label>
+        </div>
+        <div class="control-box">
+          <label for="ropeLenInput">로프 길이:</label>
+          <input id="ropeLenInput" type="range" min="90" max="280" value="175" />
+          <b id="ropeLenValue">175</b>px
+        </div>
+        <div class="control-box">
+          <label for="stoneSizeInput">공 크기:</label>
+          <input id="stoneSizeInput" type="range" min="8" max="75" value="18" />
+          <b id="stoneSizeValue">18</b>px
+        </div>
+        <div class="control-box">
+          <label for="maxChainInput">최대 충돌 (N):</label>
+          <input id="maxChainInput" type="range" min="2" max="10" value="5" />
+          <b id="maxChainValue">5</b>회
+        </div>
+        <button id="btnSpawnCluster" class="secondary">표적 추가</button>
+        <button id="btnReset" class="secondary">초기화</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div>점수: <b id="scoreText">0</b></div>
+      <div>현재 연쇄 콤보: <b id="comboText">0</b></div>
+      <div>다음 타격 예상: <b id="nextGainText">+100</b></div>
+      <div>당김 거리: <b id="pullDistText">0px</b></div>
+      <div>활성 돌: <b id="stonesText">0</b></div>
+      <div>남은 표적: <b id="targetsText">0</b></div>
+    </div>
+
+    <canvas id="gameCanvas" width="940" height="500"></canvas>
+
+    <div class="legend">
+      <div class="legend-item"><span class="dot" style="background:#f59e0b;"></span>조인트 로프 (느슨함=회색 / 팽팽함=금색 장력)</div>
+      <div class="legend-item"><span class="dot" style="border:2px dashed #94a3b8;"></span>초기 판정 반경</div>
+      <div class="legend-item"><span class="dot" style="background:rgba(52,211,153,0.25);border:2px solid #34d399;"></span>현재 돌 충돌 범위 (R)</div>
+      <div class="legend-item"><span class="dot" style="background:rgba(251,113,133,0.25);border:2px solid #fb7185;"></span>표적 SAT 폴리곤 히트박스</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const toggleRope = document.getElementById("toggleRope");
+    const toggleHitbox = document.getElementById("toggleHitbox");
+    const ropeLenInput = document.getElementById("ropeLenInput");
+    const ropeLenValue = document.getElementById("ropeLenValue");
+    const stoneSizeInput = document.getElementById("stoneSizeInput");
+    const stoneSizeValue = document.getElementById("stoneSizeValue");
+    const maxChainInput = document.getElementById("maxChainInput");
+    const maxChainValue = document.getElementById("maxChainValue");
+    const btnSpawnCluster = document.getElementById("btnSpawnCluster");
+    const btnReset = document.getElementById("btnReset");
+
+    const scoreText = document.getElementById("scoreText");
+    const comboText = document.getElementById("comboText");
+    const nextGainText = document.getElementById("nextGainText");
+    const pullDistText = document.getElementById("pullDistText");
+    const stonesText = document.getElementById("stonesText");
+    const targetsText = document.getElementById("targetsText");
+
+    const launcher = { x: 130, y: 250, radius: 22 };
+
+    let ropeEnabled = toggleRope.checked;
+    let showHitbox = toggleHitbox.checked;
+    let ropeMaxLength = parseInt(ropeLenInput.value, 10);
+    let baseStoneRadius = parseInt(stoneSizeInput.value, 10);
+    let maxChainN = parseInt(maxChainInput.value, 10);
+    let score = 0;
+    let currentCombo = 0;
+    let stones = [];
+    let targets = [];
+    let particles = [];
+    let shockwaves = [];
+    let hitMarkers = [];
+    let comboPopups = [];
+
+    let isDragging = false;
+    let activePointerId = null;
+    let dragStart = null;
+    let dragCurrent = null;
+
+    function calcComboScore(comboCount) {
+      const c = Math.max(1, comboCount);
+      return Math.round(100 * c * (1 + (c - 1) * 0.5));
+    }
+
+    function getPullVector() {
+      if (!isDragging || !dragStart || !dragCurrent) {
+        return { pullDx: 0, pullDy: 0, pullDist: 0, launchDx: 0, launchDy: 0, power: 0, angle: 0 };
+      }
+      const pullDx = dragCurrent.x - dragStart.x;
+      const pullDy = dragCurrent.y - dragStart.y;
+      const pullDist = Math.hypot(pullDx, pullDy);
+
+      const launchDx = dragStart.x - dragCurrent.x;
+      const launchDy = dragStart.y - dragCurrent.y;
+      const power = pullDist * 2.8;
+      const angle = Math.atan2(launchDy, launchDx);
+
+      return { pullDx, pullDy, pullDist, launchDx, launchDy, power, angle };
+    }
+
+    // =========================================================================
+    // 조인트 로프 물리법칙 (Distance Constraint + Tension Impulse + Pendulum Swing)
+    // 로프는 압축(밀기)을 하지 않고 최대 길이(restLength)를 초과할 때만 장력을 발생시킴
+    // =========================================================================
+    function applyRopeConstraintBetweenPoints(bodyA, bodyB, restLength, dt, stiffness = 0.85, damping = 0.14) {
+      // bodyA가 고정 앵커(invMass === 0)일 수 있음
+      const dx = bodyB.x - bodyA.x;
+      const dy = bodyB.y - bodyA.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist <= restLength || dist < 1e-6) {
+        return { tensionRatio: 0, taut: false, x1: bodyA.x, y1: bodyA.y, x2: bodyB.x, y2: bodyB.y };
+      }
+
+      const nx = dx / dist;
+      const ny = dy / dist;
+      const stretch = dist - restLength;
+
+      const invMassA = bodyA.fixed ? 0 : 1 / Math.max(1, bodyA.mass || (bodyA.judgeRadius * bodyA.judgeRadius));
+      const invMassB = bodyB.fixed ? 0 : 1 / Math.max(1, bodyB.mass || (bodyB.judgeRadius * bodyB.judgeRadius));
+      const invMassSum = invMassA + invMassB;
+      if (invMassSum <= 0) {
+        return { tensionRatio: 0, taut: false, x1: bodyA.x, y1: bodyA.y, x2: bodyB.x, y2: bodyB.y };
+      }
+
+      // 1) 위치 제약 투영 (Positional Correction) — 최대 길이를 넘지 않도록 끌어당김
+      const corrMag = stretch * stiffness;
+      if (invMassA > 0) {
+        bodyA.x += nx * corrMag * (invMassA / invMassSum);
+        bodyA.y += ny * corrMag * (invMassA / invMassSum);
+      }
+      if (invMassB > 0) {
+        bodyB.x -= nx * corrMag * (invMassB / invMassSum);
+        bodyB.y -= ny * corrMag * (invMassB / invMassSum);
+      }
+
+      // 2) 로프 축 방향 속도 제약 (Velocity Constraint / Tension Impulse)
+      const rvx = (bodyB.vx || 0) - (bodyA.vx || 0);
+      const rvy = (bodyB.vy || 0) - (bodyA.vy || 0);
+      const relVelAlongRope = rvx * nx + rvy * ny;
+
+      // 서로 멀어지는 성분(relVelAlongRope > 0)만 로프 장력으로 억제
+      let tensionImpulse = 0;
+      if (relVelAlongRope > 0) {
+        // 탄성 반동(restitution = 0.25) + 팽팽함 복원력 결합
+        const bounce = 0.25;
+        const springPull = Math.min(420, stretch * 14) * dt;
+        tensionImpulse = ((1 + bounce) * relVelAlongRope) / invMassSum + springPull;
+
+        if (invMassA > 0) {
+          bodyA.vx += nx * tensionImpulse * invMassA;
+          bodyA.vy += ny * tensionImpulse * invMassA;
+        }
+        if (invMassB > 0) {
+          bodyB.vx -= nx * tensionImpulse * invMassB;
+          bodyB.vy -= ny * tensionImpulse * invMassB;
+        }
+      }
+
+      // 3) 접선 방향 감쇠 (진자 스윙 안정화)
+      const tx = -ny;
+      const ty = nx;
+      const relVelTangent = rvx * tx + rvy * ty;
+      const tangImpulse = (relVelTangent * damping) / invMassSum;
+      if (invMassA > 0) {
+        bodyA.vx += tx * tangImpulse * invMassA;
+        bodyA.vy += ty * tangImpulse * invMassA;
+      }
+      if (invMassB > 0) {
+        bodyB.vx -= tx * tangImpulse * invMassB;
+        bodyB.vy -= ty * tangImpulse * invMassB;
+      }
+
+      const tensionRatio = Math.min(1, stretch / 65 + Math.min(1, relVelAlongRope / 500) * 0.5);
+      return {
+        tensionRatio,
+        taut: true,
+        x1: bodyA.x,
+        y1: bodyA.y,
+        x2: bodyB.x,
+        y2: bodyB.y
+      };
+    }
+
+    function solveRopeJoints(dt) {
+      if (!ropeEnabled || stones.length === 0) {
+        for (const s of stones) s.ropeState = null;
+        return;
+      }
+
+      const anchor = { x: launcher.x, y: launcher.y, vx: 0, vy: 0, mass: 1e9, fixed: true };
+
+      // 반복 솔버(4 iterations)로 로프 제약 수렴도 확보
+      const iterations = 4;
+      for (let iter = 0; iter < iterations; iter++) {
+        for (let i = 0; i < stones.length; i++) {
+          const s = stones[i];
+          s.mass = Math.max(4, s.judgeRadius * s.judgeRadius);
+          s.fixed = false;
+
+          // 첫 번째 공은 투척대 앵커 로프에 연결, 이후 공은 이전 공과 로프 조인트로 연결
+          const parentBody = i === 0 ? anchor : stones[i - 1];
+          const linkRestLen = i === 0 ? ropeMaxLength : Math.round(ropeMaxLength * 0.72);
+
+          const res = applyRopeConstraintBetweenPoints(parentBody, s, linkRestLen, dt, 0.82, 0.12);
+          if (iter === iterations - 1) {
+            s.ropeState = {
+              x1: parentBody.x,
+              y1: parentBody.y,
+              x2: s.x,
+              y2: s.y,
+              restLen: linkRestLen,
+              currentLen: Math.hypot(s.x - parentBody.x, s.y - parentBody.y),
+              taut: res.taut,
+              tensionRatio: res.tensionRatio
+            };
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // SAT (Separating Axis Theorem) 충돌 엔진
+    // =========================================================================
+    function buildRegularPolygonVertices(cx, cy, radius, sides, angleOffset = 0) {
+      const verts = [];
+      for (let i = 0; i < sides; i++) {
+        const theta = angleOffset + (Math.PI * 2 * i) / sides;
+        verts.push({
+          x: cx + Math.cos(theta) * radius,
+          y: cy + Math.sin(theta) * radius
+        });
+      }
+      return verts;
+    }
+
+    function normalizeVec(x, y) {
+      const len = Math.hypot(x, y);
+      if (len < 1e-8) return { x: 1, y: 0 };
+      return { x: x / len, y: y / len };
+    }
+
+    function getPolygonAxes(vertices) {
+      const axes = [];
+      for (let i = 0; i < vertices.length; i++) {
+        const a = vertices[i];
+        const b = vertices[(i + 1) % vertices.length];
+        const edgeX = b.x - a.x;
+        const edgeY = b.y - a.y;
+        axes.push(normalizeVec(-edgeY, edgeX));
+      }
+      return axes;
+    }
+
+    function projectPolygon(vertices, axis) {
+      let min = Infinity;
+      let max = -Infinity;
+      for (const v of vertices) {
+        const proj = v.x * axis.x + v.y * axis.y;
+        if (proj < min) min = proj;
+        if (proj > max) max = proj;
+      }
+      return { min, max };
+    }
+
+    function projectCircle(cx, cy, radius, axis) {
+      const centerProj = cx * axis.x + cy * axis.y;
+      return {
+        min: centerProj - radius,
+        max: centerProj + radius
+      };
+    }
+
+    function getOverlap(projA, projB) {
+      return Math.min(projA.max, projB.max) - Math.max(projA.min, projB.min);
+    }
+
+    function detectSATPolygonPolygon(vertsA, centerA, vertsB, centerB) {
+      const axes = [...getPolygonAxes(vertsA), ...getPolygonAxes(vertsB)];
+      let minOverlap = Infinity;
+      let mtvAxis = { x: 1, y: 0 };
+
+      for (const axis of axes) {
+        const pA = projectPolygon(vertsA, axis);
+        const pB = projectPolygon(vertsB, axis);
+        const overlap = getOverlap(pA, pB);
+
+        if (overlap <= 0) {
+          return { collided: false, overlap: 0, normal: { x: 0, y: 0 } };
+        }
+
+        if (overlap < minOverlap) {
+          minOverlap = overlap;
+          mtvAxis = axis;
+        }
+      }
+
+      const abX = centerB.x - centerA.x;
+      const abY = centerB.y - centerA.y;
+      if (mtvAxis.x * abX + mtvAxis.y * abY < 0) {
+        mtvAxis = { x: -mtvAxis.x, y: -mtvAxis.y };
+      }
+
+      return {
+        collided: true,
+        overlap: minOverlap,
+        normal: mtvAxis
+      };
+    }
+
+    function detectSATCirclePolygon(circle, polygonVerts, targetCenter) {
+      const axes = getPolygonAxes(polygonVerts);
+
+      let closestVert = polygonVerts[0];
+      let minVertDistSq = Infinity;
+      for (const v of polygonVerts) {
+        const dx = v.x - circle.x;
+        const dy = v.y - circle.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < minVertDistSq) {
+          minVertDistSq = dSq;
+          closestVert = v;
+        }
+      }
+      axes.push(normalizeVec(closestVert.x - circle.x, closestVert.y - circle.y));
+
+      let minOverlap = Infinity;
+      let mtvAxis = { x: 1, y: 0 };
+
+      for (const axis of axes) {
+        const pCircle = projectCircle(circle.x, circle.y, circle.radius, axis);
+        const pPoly = projectPolygon(polygonVerts, axis);
+        const overlap = getOverlap(pCircle, pPoly);
+
+        if (overlap <= 0) {
+          return {
+            collided: false,
+            overlap: 0,
+            normal: { x: 0, y: 0 },
+            distance: Math.hypot(circle.x - targetCenter.x, circle.y - targetCenter.y)
+          };
+        }
+
+        if (overlap < minOverlap) {
+          minOverlap = overlap;
+          mtvAxis = axis;
+        }
+      }
+
+      const toCircleX = circle.x - targetCenter.x;
+      const toCircleY = circle.y - targetCenter.y;
+      if (mtvAxis.x * toCircleX + mtvAxis.y * toCircleY < 0) {
+        mtvAxis = { x: -mtvAxis.x, y: -mtvAxis.y };
+      }
+
+      return {
+        collided: true,
+        overlap: minOverlap,
+        normal: mtvAxis,
+        distance: Math.hypot(circle.x - targetCenter.x, circle.y - targetCenter.y)
+      };
+    }
+
+    function resolveStoneCollisions() {
+      const restitution = 0.95;
+      for (let i = 0; i < stones.length; i++) {
+        for (let j = i + 1; j < stones.length; j++) {
+          const a = stones[i];
+          const b = stones[j];
+
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = a.judgeRadius + b.judgeRadius;
+
+          if (dist >= minDist) continue;
+
+          const nx = dist > 1e-6 ? dx / dist : 1;
+          const ny = dist > 1e-6 ? dy / dist : 0;
+          const overlap = minDist - dist;
+
+          const massA = Math.max(1, a.judgeRadius * a.judgeRadius);
+          const massB = Math.max(1, b.judgeRadius * b.judgeRadius);
+          const totalMass = massA + massB;
+          const ratioA = massB / totalMass;
+          const ratioB = massA / totalMass;
+
+          a.x -= nx * overlap * ratioA * 1.02;
+          a.y -= ny * overlap * ratioA * 1.02;
+          b.x += nx * overlap * ratioB * 1.02;
+          b.y += ny * overlap * ratioB * 1.02;
+
+          const rvx = b.vx - a.vx;
+          const rvy = b.vy - a.vy;
+          const velAlongNormal = rvx * nx + rvy * ny;
+
+          if (velAlongNormal < 0) {
+            const impulse = (-(1 + restitution) * velAlongNormal) / (1 / massA + 1 / massB);
+            a.vx -= (impulse * nx) / massA;
+            a.vy -= (impulse * ny) / massA;
+            b.vx += (impulse * nx) / massB;
+            b.vy += (impulse * ny) / massB;
+          }
+
+          spawnBurst((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, "#38bdf8", 6);
+        }
+      }
+    }
+
+    function createTargets(count = 14) {
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        const r = Math.round(16 + Math.random() * 10);
+        const sides = [5, 6, 7, 8][i % 4];
+        const angle = Math.random() * Math.PI * 2;
+        const x = 340 + Math.random() * 540;
+        const y = 65 + Math.random() * 370;
+        const mass = r * r;
+        list.push({
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 85,
+          vy: (Math.random() - 0.5) * 85,
+          angularVel: (Math.random() - 0.5) * 1.4,
+          angle,
+          sides,
+          radius: r,
+          mass,
+          vertices: buildRegularPolygonVertices(x, y, r, sides, angle),
+          hitCooldown: 0,
+          hue: 190 + Math.random() * 140
+        });
+      }
+      return list;
+    }
+
+    function clampTargetToBounds(t) {
+      if (t.x - t.radius < 220) {
+        t.x = 220 + t.radius;
+        t.vx = Math.abs(t.vx);
+      } else if (t.x + t.radius > canvas.width - 16) {
+        t.x = canvas.width - 16 - t.radius;
+        t.vx = -Math.abs(t.vx);
+      }
+      if (t.y - t.radius < 16) {
+        t.y = 16 + t.radius;
+        t.vy = Math.abs(t.vy);
+      } else if (t.y + t.radius > canvas.height - 16) {
+        t.y = canvas.height - 16 - t.radius;
+        t.vy = -Math.abs(t.vy);
+      }
+    }
+
+    function resolveTargetCollisions() {
+      const restitution = 0.92;
+      for (let i = 0; i < targets.length; i++) {
+        for (let j = i + 1; j < targets.length; j++) {
+          const a = targets[i];
+          const b = targets[j];
+
+          const maxReach = a.radius + b.radius + 4;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          if (dx * dx + dy * dy > maxReach * maxReach) continue;
+
+          const sat = detectSATPolygonPolygon(
+            a.vertices,
+            { x: a.x, y: a.y },
+            b.vertices,
+            { x: b.x, y: b.y }
+          );
+
+          if (!sat.collided || sat.overlap <= 0) continue;
+
+          const nx = sat.normal.x;
+          const ny = sat.normal.y;
+          const totalMass = a.mass + b.mass;
+          const ratioA = b.mass / totalMass;
+          const ratioB = a.mass / totalMass;
+
+          const correction = sat.overlap * 1.02;
+          a.x -= nx * correction * ratioA;
+          a.y -= ny * correction * ratioA;
+          b.x += nx * correction * ratioB;
+          b.y += ny * correction * ratioB;
+
+          const rvx = b.vx - a.vx;
+          const rvy = b.vy - a.vy;
+          const velAlongNormal = rvx * nx + rvy * ny;
+
+          if (velAlongNormal < 0) {
+            const jImpulse = (-(1 + restitution) * velAlongNormal) / (1 / a.mass + 1 / b.mass);
+            const impulseX = jImpulse * nx;
+            const impulseY = jImpulse * ny;
+
+            a.vx -= impulseX / a.mass;
+            a.vy -= impulseY / a.mass;
+            b.vx += impulseX / b.mass;
+            b.vy += impulseY / b.mass;
+
+            a.angularVel += (Math.random() - 0.5) * 0.6;
+            b.angularVel += (Math.random() - 0.5) * 0.6;
+          }
+
+          clampTargetToBounds(a);
+          clampTargetToBounds(b);
+          a.vertices = buildRegularPolygonVertices(a.x, a.y, a.radius, a.sides, a.angle);
+          b.vertices = buildRegularPolygonVertices(b.x, b.y, b.radius, b.sides, b.angle);
+        }
+      }
+    }
+
+    function resetGame() {
+      score = 0;
+      currentCombo = 0;
+      stones = [];
+      particles = [];
+      shockwaves = [];
+      hitMarkers = [];
+      comboPopups = [];
+      targets = createTargets(14);
+      updateHud();
+    }
+
+    function updateHud() {
+      const { pullDist } = getPullVector();
+      const nextPreviewScore = calcComboScore(currentCombo + 1);
+      scoreText.textContent = score;
+      comboText.textContent = currentCombo;
+      nextGainText.textContent = `+${nextPreviewScore}`;
+      pullDistText.textContent = `${Math.round(pullDist)}px`;
+      stonesText.textContent = stones.length;
+      targetsText.textContent = targets.length;
+    }
+
+    function computeJudgeRadius(initialRadius, chainCount, maxN) {
+      const minRatio = 0.25;
+      const step = (1 - minRatio) / Math.max(1, maxN);
+      const ratio = Math.max(minRatio, 1 - chainCount * step);
+      return Math.max(3.5, Math.round(initialRadius * ratio * 10) / 10);
+    }
+
+    function throwStone(vx, vy) {
+      const initialRadius = baseStoneRadius;
+      stones.push({
+        x: launcher.x,
+        y: launcher.y,
+        vx,
+        vy,
+        initialRadius,
+        judgeRadius: initialRadius,
+        mass: Math.max(4, initialRadius * initialRadius),
+        chainCount: 0,
+        maxChain: maxChainN,
+        trail: [],
+        ropeState: null
+      });
+      currentCombo = 0;
+      updateHud();
+    }
+
+    function spawnBurst(x, y, color, count = 12) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const speed = 50 + Math.random() * 150;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 0.45 + Math.random() * 0.25,
+          maxLife: 0.7,
+          color
+        });
+      }
+    }
+
+    function spawnComboPopup(targetX, targetY, targetRadius, comboVal, gainedScore) {
+      const placeRight = targetX + targetRadius + 105 < canvas.width - 12;
+      const offsetX = placeRight ? targetRadius + 14 : -(targetRadius + 14);
+      comboPopups.push({
+        x: targetX + offsetX,
+        y: targetY - 6,
+        vx: placeRight ? 18 : -18,
+        vy: -42,
+        align: placeRight ? "left" : "right",
+        combo: comboVal,
+        gained: gainedScore,
+        life: 0.95,
+        maxLife: 0.95
+      });
+    }
+
+    function getCanvasPosUnclamped(evt) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / Math.max(1, rect.width);
+      const scaleY = canvas.height / Math.max(1, rect.height);
+      return {
+        x: (evt.clientX - rect.left) * scaleX,
+        y: (evt.clientY - rect.top) * scaleY
+      };
+    }
+
+    function finishDragAndThrow() {
+      if (!isDragging || !dragStart || !dragCurrent) {
+        isDragging = false;
+        activePointerId = null;
+        return;
+      }
+      const { pullDist, power, angle } = getPullVector();
+
+      if (pullDist > 12 && power > 20) {
+        throwStone(Math.cos(angle) * power, Math.sin(angle) * power);
+      }
+
+      isDragging = false;
+      activePointerId = null;
+      dragStart = null;
+      dragCurrent = null;
+      updateHud();
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (isDragging) return;
+      activePointerId = e.pointerId;
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch (_) {}
+      isDragging = true;
+      dragStart = { x: launcher.x, y: launcher.y };
+      dragCurrent = getCanvasPosUnclamped(e);
+      updateHud();
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      if (activePointerId !== null && e.pointerId !== activePointerId) return;
+      dragCurrent = getCanvasPosUnclamped(e);
+      updateHud();
+    });
+
+    window.addEventListener("pointerup", (e) => {
+      if (!isDragging) return;
+      if (activePointerId !== null && e.pointerId !== activePointerId) return;
+      finishDragAndThrow();
+    });
+
+    window.addEventListener("pointercancel", (e) => {
+      if (!isDragging) return;
+      if (activePointerId !== null && e.pointerId !== activePointerId) return;
+      finishDragAndThrow();
+    });
+
+    toggleRope.addEventListener("change", () => {
+      ropeEnabled = toggleRope.checked;
+    });
+
+    toggleHitbox.addEventListener("change", () => {
+      showHitbox = toggleHitbox.checked;
+    });
+
+    ropeLenInput.addEventListener("input", () => {
+      ropeMaxLength = parseInt(ropeLenInput.value, 10);
+      ropeLenValue.textContent = ropeMaxLength;
+    });
+
+    stoneSizeInput.addEventListener("input", () => {
+      baseStoneRadius = parseInt(stoneSizeInput.value, 10);
+      stoneSizeValue.textContent = baseStoneRadius;
+    });
+
+    maxChainInput.addEventListener("input", () => {
+      maxChainN = parseInt(maxChainInput.value, 10);
+      maxChainValue.textContent = maxChainN;
+    });
+
+    btnSpawnCluster.addEventListener("click", () => {
+      targets.push(...createTargets(6));
+      updateHud();
+    });
+
+    btnReset.addEventListener("click", resetGame);
+
+    function update(dt) {
+      for (const t of targets) {
+        t.x += t.vx * dt;
+        t.y += t.vy * dt;
+        t.angle += t.angularVel * dt;
+        t.hitCooldown = Math.max(0, t.hitCooldown - dt);
+
+        clampTargetToBounds(t);
+        t.vertices = buildRegularPolygonVertices(t.x, t.y, t.radius, t.sides, t.angle);
+      }
+
+      resolveTargetCollisions();
+
+      const nextStones = [];
+      for (const s of stones) {
+        s.trail.push({ x: s.x, y: s.y, r: s.judgeRadius });
+        if (s.trail.length > 10) s.trail.shift();
+
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+
+        // 로프가 활성화된 경우 약간의 중력 스윙 성분 부여
+        if (ropeEnabled) {
+          s.vy += 85 * dt;
+        }
+
+        if (s.x - s.judgeRadius < 12) {
+          s.x = 12 + s.judgeRadius;
+          s.vx = Math.abs(s.vx) * 0.94;
+        } else if (s.x + s.judgeRadius > canvas.width - 12) {
+          s.x = canvas.width - 12 - s.judgeRadius;
+          s.vx = -Math.abs(s.vx) * 0.94;
+        }
+        if (s.y - s.judgeRadius < 12) {
+          s.y = 12 + s.judgeRadius;
+          s.vy = Math.abs(s.vy) * 0.94;
+        } else if (s.y + s.judgeRadius > canvas.height - 12) {
+          s.y = canvas.height - 12 - s.judgeRadius;
+          s.vy = -Math.abs(s.vy) * 0.94;
+        }
+
+        const dampingFactor = ropeEnabled ? 0.78 : 0.62;
+        s.vx *= Math.pow(dampingFactor, dt);
+        s.vy *= Math.pow(dampingFactor, dt);
+
+        let consumed = false;
+        for (let i = targets.length - 1; i >= 0; i--) {
+          const t = targets[i];
+          if (t.hitCooldown > 0) continue;
+
+          const sat = detectSATCirclePolygon(
+            { x: s.x, y: s.y, radius: s.judgeRadius },
+            t.vertices,
+            { x: t.x, y: t.y }
+          );
+
+          if (sat.collided) {
+            s.chainCount += 1;
+            currentCombo += 1;
+            t.hitCooldown = 0.25;
+
+            const gained = calcComboScore(currentCombo);
+            score += gained;
+
+            spawnComboPopup(t.x, t.y, t.radius, currentCombo, gained);
+
+            hitMarkers.push({
+              sx: s.x,
+              sy: s.y,
+              sr: s.judgeRadius,
+              tx: t.x,
+              ty: t.y,
+              tVerts: t.vertices.map((v) => ({ ...v })),
+              normal: sat.normal,
+              overlap: sat.overlap,
+              life: 0.65,
+              maxLife: 0.65
+            });
+
+            shockwaves.push({
+              x: t.x,
+              y: t.y,
+              radius: s.judgeRadius,
+              alpha: 0.9
+            });
+            spawnBurst(t.x, t.y, "#fbbf24", 14);
+            targets.splice(i, 1);
+
+            if (s.chainCount >= s.maxChain) {
+              spawnBurst(s.x, s.y, "#fb7185", 20);
+              consumed = true;
+              break;
+            }
+
+            s.judgeRadius = computeJudgeRadius(s.initialRadius, s.chainCount, s.maxChain);
+            s.x += sat.normal.x * sat.overlap;
+            s.y += sat.normal.y * sat.overlap;
+
+            const speed = Math.max(240, Math.hypot(s.vx, s.vy) * 0.92);
+            s.vx = sat.normal.x * speed;
+            s.vy = sat.normal.y * speed;
+          }
+        }
+
+        const speedNow = Math.hypot(s.vx, s.vy);
+        if (!consumed && (ropeEnabled || speedNow > 22)) {
+          nextStones.push(s);
+        }
+      }
+      stones = nextStones;
+
+      // 공끼리 충돌 판정 후 조인트 로프 제약 적용
+      resolveStoneCollisions();
+      solveRopeJoints(dt);
+
+      if (targets.length === 0) {
+        targets = createTargets(14);
+      }
+
+      comboPopups = comboPopups
+        .map((cp) => ({
+          ...cp,
+          x: cp.x + cp.vx * dt,
+          y: cp.y + cp.vy * dt,
+          vy: cp.vy * Math.pow(0.25, dt),
+          life: cp.life - dt
+        }))
+        .filter((cp) => cp.life > 0);
+
+      shockwaves = shockwaves
+        .map((sw) => ({
+          ...sw,
+          radius: sw.radius + 95 * dt,
+          alpha: sw.alpha - 2.1 * dt
+        }))
+        .filter((sw) => sw.alpha > 0);
+
+      hitMarkers = hitMarkers
+        .map((hm) => ({ ...hm, life: hm.life - dt }))
+        .filter((hm) => hm.life > 0);
+
+      particles = particles
+        .map((p) => ({
+          ...p,
+          x: p.x + p.vx * dt,
+          y: p.y + p.vy * dt,
+          life: p.life - dt
+        }))
+        .filter((p) => p.life > 0);
+
+      updateHud();
+    }
+
+    function drawPolygon(verts) {
+      if (!verts || verts.length === 0) return;
+      ctx.beginPath();
+      ctx.moveTo(verts[0].x, verts[0].y);
+      for (let i = 1; i < verts.length; i++) {
+        ctx.lineTo(verts[i].x, verts[i].y);
+      }
+      ctx.closePath();
+    }
+
+    function drawRopeJoint(rs) {
+      if (!rs) return;
+      const dx = rs.x2 - rs.x1;
+      const dy = rs.y2 - rs.y1;
+      const dist = Math.hypot(dx, dy);
+
+      ctx.save();
+      if (!rs.taut) {
+        // 로프가 느슨할 때 살짝 처진 곡선(카테너리 근사)으로 표현
+        const slack = Math.max(4, (rs.restLen - dist) * 0.22);
+        const midX = (rs.x1 + rs.x2) * 0.5;
+        const midY = (rs.y1 + rs.y2) * 0.5 + slack;
+
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(rs.x1, rs.y1);
+        ctx.quadraticCurveTo(midX, midY, rs.x2, rs.y2);
+        ctx.stroke();
+      } else {
+        // 로프가 팽팽할 때 장력에 따라 금색 -> 주황/코랄로 강조
+        const t = rs.tensionRatio;
+        ctx.strokeStyle = t > 0.65 ? "#fb7185" : "#fbbf24";
+        ctx.lineWidth = 2.5 + t * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(rs.x1, rs.y1);
+        ctx.lineTo(rs.x2, rs.y2);
+        ctx.stroke();
+
+        // 양 끝 조인트 핀 표시
+        ctx.fillStyle = "#fde68a";
+        ctx.beginPath();
+        ctx.arc(rs.x1, rs.y1, 3.5, 0, Math.PI * 2);
+        ctx.arc(rs.x2, rs.y2, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+      ctx.lineWidth = 1;
+      for (let x = 40; x < canvas.width; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+      for (let y = 40; y < canvas.height; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+
+      // 조인트 로프 렌더링
+      if (ropeEnabled) {
+        for (const s of stones) {
+          drawRopeJoint(s.ropeState);
+        }
+      }
+
+      // 발사대 (로프 앵커 겸용)
+      ctx.save();
+      if (ropeEnabled && showHitbox) {
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.25)";
+        ctx.setLineDash([4, 5]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(launcher.x, launcher.y, ropeMaxLength, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.fillStyle = "#334155";
+      ctx.beginPath();
+      ctx.arc(launcher.x, launcher.y, launcher.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#38bdf8";
+      ctx.stroke();
+
+      if (showHitbox && !isDragging) {
+        ctx.strokeStyle = "rgba(52, 211, 153, 0.45)";
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(launcher.x, launcher.y, baseStoneRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("투척", launcher.x, launcher.y + 4);
+      ctx.restore();
+
+      // 슬링샷 당김선 + 발사 조준선
+      if (isDragging && dragStart && dragCurrent) {
+        const { pullDist, launchDx, launchDy, angle } = getPullVector();
+        const aimLength = Math.min(260, pullDist * 0.55);
+        const previewX = launcher.x + Math.cos(angle) * aimLength;
+        const previewY = launcher.y + Math.sin(angle) * aimLength;
+
+        const handleX = Math.max(14, Math.min(canvas.width - 14, launcher.x - launchDx));
+        const handleY = Math.max(14, Math.min(canvas.height - 14, launcher.y - launchDy));
+
+        ctx.save();
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(launcher.x, launcher.y);
+        ctx.lineTo(handleX, handleY);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#fbbf24";
+        ctx.setLineDash([7, 6]);
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(launcher.x, launcher.y);
+        ctx.lineTo(previewX, previewY);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(handleX, handleY, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fde68a";
+        ctx.font = "bold 12px monospace";
+        ctx.textAlign = "left";
+        ctx.fillText(`당김: ${Math.round(pullDist)}px`, launcher.x + 28, launcher.y - 16);
+
+        if (showHitbox) {
+          ctx.strokeStyle = "rgba(52, 211, 153, 0.7)";
+          ctx.fillStyle = "rgba(52, 211, 153, 0.12)";
+          ctx.beginPath();
+          ctx.arc(previewX, previewY, baseStoneRadius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      if (showHitbox) {
+        for (const hm of hitMarkers) {
+          const alpha = Math.max(0, hm.life / hm.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.85;
+
+          drawPolygon(hm.tVerts);
+          ctx.strokeStyle = "#fb7185";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.strokeStyle = "#34d399";
+          ctx.beginPath();
+          ctx.arc(hm.sx, hm.sy, hm.sr, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#fbbf24";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(hm.tx, hm.ty);
+          ctx.lineTo(hm.sx, hm.sy);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      for (const sw of shockwaves) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, sw.alpha);
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const t of targets) {
+        ctx.save();
+        drawPolygon(t.vertices);
+        ctx.fillStyle = `hsla(${t.hue}, 80%, 58%, 0.25)`;
+        ctx.strokeStyle = showHitbox ? "rgba(251, 113, 133, 0.9)" : `hsl(${t.hue}, 85%, 65%)`;
+        ctx.lineWidth = 2;
+        ctx.fill();
+        ctx.stroke();
+
+        if (showHitbox) {
+          ctx.fillStyle = "#fda4af";
+          ctx.font = "10px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(`r:${t.radius}`, t.x, t.y + t.radius + 11);
+        }
+        ctx.restore();
+      }
+
+      for (const s of stones) {
+        const coreVisualRadius = Math.max(4, Math.min(9, s.judgeRadius * 0.55));
+        for (let i = 0; i < s.trail.length; i++) {
+          const tr = s.trail[i];
+          ctx.save();
+          ctx.globalAlpha = ((i + 1) / s.trail.length) * 0.2;
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y, Math.max(2.5, tr.r * 0.45), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        if (showHitbox && targets.length > 0) {
+          let nearest = null;
+          let minDist = Infinity;
+          for (const t of targets) {
+            const d = Math.hypot(s.x - t.x, s.y - t.y);
+            if (d < minDist) {
+              minDist = d;
+              nearest = t;
+            }
+          }
+          if (nearest && minDist < 175) {
+            const probe = detectSATCirclePolygon(
+              { x: s.x, y: s.y, radius: s.judgeRadius },
+              nearest.vertices,
+              { x: nearest.x, y: nearest.y }
+            );
+            ctx.save();
+            ctx.strokeStyle = probe.collided ? "#fbbf24" : "rgba(251, 191, 36, 0.35)";
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(s.x, s.y);
+            ctx.lineTo(nearest.x, nearest.y);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        ctx.save();
+        if (showHitbox) {
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.initialRadius, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.setLineDash([]);
+          ctx.strokeStyle = "#34d399";
+          ctx.fillStyle = "rgba(52, 211, 153, 0.22)";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.judgeRadius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = "#6ee7b7";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(s.x, s.y);
+          ctx.lineTo(s.x + s.judgeRadius, s.y);
+          ctx.stroke();
+
+          ctx.fillStyle = "#6ee7b7";
+          ctx.font = "bold 11px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(`R:${s.judgeRadius.toFixed(1)}px`, s.x, s.y + s.judgeRadius + 13);
+        }
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, coreVisualRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fbbf24";
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${s.chainCount}/${s.maxChain}`, s.x, s.y - Math.max(coreVisualRadius, s.judgeRadius) - 7);
+        ctx.restore();
+      }
+
+      for (const p of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const cp of comboPopups) {
+        const progress = 1 - Math.max(0, cp.life / cp.maxLife);
+        const alpha = Math.min(1, (cp.life / cp.maxLife) * 1.4);
+        const scale = progress < 0.2 ? 0.8 + progress * 1.5 : 1.05;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(cp.x, cp.y);
+        ctx.scale(scale, scale);
+
+        ctx.textAlign = cp.align;
+        ctx.font = "900 18px 'Pretendard', sans-serif";
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.strokeText(`${cp.combo} COMBO!`, 0, 0);
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillText(`${cp.combo} COMBO!`, 0, 0);
+
+        ctx.font = "bold 12px monospace";
+        ctx.strokeText(`+${cp.gained}`, 0, 16);
+        ctx.fillStyle = "#6ee7b7";
+        ctx.fillText(`+${cp.gained}`, 0, 16);
+
+        ctx.restore();
+      }
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    resetGame();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
