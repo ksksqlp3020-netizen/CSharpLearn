@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>에테르 리듬 아레나 v4 — 깊이 버퍼(Z-Buffer) & UI 시뮬레이터</title>
+  <style>
+    :root {
+      --bg: #070912;
+      --panel: #101526;
+      --panel-2: #19223b;
+      --border: #2e3d66;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --pink: #f472b6;
+      --lime: #a3e635;
+      --amber: #facc15;
+      --violet: #c084fc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: radial-gradient(circle at top, #1a2442, var(--bg) 78%);
+      color: var(--text);
+      font-family: "Pretendard", "Noto Sans KR", -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 1220px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .header h1 {
+      font-size: 1.18rem;
+      color: var(--cyan);
+      letter-spacing: -0.02em;
+    }
+    .header p {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .group {
+      background: var(--panel-2);
+      border: 1px solid #3c4f82;
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+    .group-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+    button {
+      background: #0b1020;
+      color: var(--text);
+      border: 1px solid #475d96;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    button:hover {
+      border-color: var(--pink);
+      color: #ffffff;
+    }
+    button.active-render {
+      background: var(--cyan);
+      color: #04242c;
+      border-color: var(--cyan);
+    }
+    button.active-ui {
+      background: var(--amber);
+      color: #362400;
+      border-color: var(--amber);
+    }
+    button.active-depth {
+      background: var(--pink);
+      color: #2b0718;
+      border-color: var(--pink);
+    }
+    button.action-btn {
+      background: #172038;
+      border-color: #556ca8;
+    }
+    .viewport-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #060811;
+      border: 2px solid #334575;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    #sceneCanvas, #rasterCanvas, #vectorSvg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #rasterCanvas {
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
+    #vectorSvg {
+      pointer-events: none;
+    }
+    .hidden {
+      display: none !important;
+    }
+    .info-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      background: #0c101e;
+      border: 1px solid #243154;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+    .info-card b {
+      color: var(--pink);
+      display: block;
+      margin-bottom: 2px;
+    }
+    .kbd {
+      display: inline-block;
+      background: #172038;
+      border: 1px solid #556ca8;
+      border-radius: 4px;
+      padding: 0 5px;
+      font-family: monospace;
+      font-size: 0.75rem;
+      color: #f8fafc;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="header">
+      <div>
+        <h1>🎛️ 에테르 리듬 아레나 v4 — 깊이 버퍼(Z-Buffer) & UI 시뮬레이터</h1>
+        <p><span class="kbd">WASD</span>/방향키 이동 · 화면 클릭(소닉 펄스 발사) · <span class="kbd">R</span> 충전 · <span class="kbd">H</span> 피격 · <span class="kbd">B</span> Z-버퍼 맵 · <span class="kbd">Z</span> 확대</p>
+      </div>
+      <div class="control-bar">
+        <div class="group" id="depthGroup">
+          <span class="group-label">깊이 버퍼(Z)</span>
+          <button id="btnDepthView" class="active-depth">Z-버퍼 차폐 ON</button>
+          <button id="btnDepthMap">Z-버퍼 맵 (B)</button>
+        </div>
+
+        <div class="group" id="renderModeGroup">
+          <span class="group-label">렌더링</span>
+          <button data-render="raster" class="active-render">래스터 (Pixel)</button>
+          <button data-render="vector">벡터 (SVG)</button>
+        </div>
+
+        <div class="group" id="uiTypeGroup">
+          <span class="group-label">UI 유형</span>
+          <button data-ui="nondiegetic" class="active-ui">비디제틱</button>
+          <button data-ui="diegetic">디제틱</button>
+          <button data-ui="spatial">공간형</button>
+          <button data-ui="meta">메타</button>
+        </div>
+
+        <div class="group">
+          <button id="btnCast" class="action-btn">펄스 발사</button>
+          <button id="btnReload" class="action-btn">충전 (R)</button>
+          <button id="btnDamage" class="action-btn">피격 (H)</button>
+          <button id="btnZoom" class="action-btn">확대 (Z)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="viewport-wrap" id="viewport">
+      <canvas id="sceneCanvas" width="1280" height="720"></canvas>
+      <canvas id="rasterCanvas" width="480" height="270"></canvas>
+      <svg id="vectorSvg" viewBox="0 0 1280 720" preserveAspectRatio="none" class="hidden"></svg>
+    </div>
+
+    <div class="info-strip">
+      <div class="info-card">
+        <b id="depthTitle">깊이 버퍼(Z-Buffer) 차폐 활성</b>
+        <span id="depthDesc">박자에 맞춰 맥동하는 신시사이저 타워·드론·소닉 펄스의 깊이(z)를 픽셀 Z-버퍼로 비교해 앞뒤 엄폐, 원근 스케일, 깊이 안개를 처리합니다.</span>
+      </div>
+      <div class="info-card">
+        <b id="renderTitle">현재 렌더링: 래스터 방식 (Raster Bitmap)</b>
+        <span id="renderDesc">480×270 픽셀 버퍼로 래스터라이징되어 네온 도트 픽셀 감성을 보여줍니다. [Z] 확대 시 픽셀 경계를 확인할 수 있습니다.</span>
+      </div>
+      <div class="info-card">
+        <b id="uiTitle">현재 UI 유형: 비디제틱 (Non-Diegetic HUD)</b>
+        <span id="uiDesc">상단/하단/우측 고정 HUD에 체력, 펄스 에너지, 레이더 미니맵, 퀘스트 목표, 점수, 골드, EXP, FPS가 표시됩니다.</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const sceneCanvas = document.getElementById("sceneCanvas");
+    const sceneCtx = sceneCanvas.getContext("2d");
+
+    const VW = 1280, VH = 720;
+    const zBuffer = new Float32Array(VW * VH);
+    const depthPreviewCanvas = document.createElement("canvas");
+    depthPreviewCanvas.width = VW;
+    depthPreviewCanvas.height = VH;
+    const depthPreviewCtx = depthPreviewCanvas.getContext("2d");
+    const depthImageData = depthPreviewCtx.createImageData(VW, VH);
+
+    function writeDepthRect(x0, y0, w, h, zVal) {
+      const startX = Math.max(0, Math.floor(x0));
+      const endX = Math.min(VW - 1, Math.ceil(x0 + w));
+      const startY = Math.max(0, Math.floor(y0));
+      const endY = Math.min(VH - 1, Math.ceil(y0 + h));
+      for (let y = startY; y <= endY; y++) {
+        const row = y * VW;
+        for (let x = startX; x <= endX; x++) {
+          const idx = row + x;
+          if (zVal < zBuffer[idx]) {
+            zBuffer[idx] = zVal;
+          }
+        }
+      }
+    }
+
+    function writeDepthEllipse(cx, cy, rx, ry, zVal) {
+      const startX = Math.max(0, Math.floor(cx - rx));
+      const endX = Math.min(VW - 1, Math.ceil(cx + rx));
+      const startY = Math.max(0, Math.floor(cy - ry));
+      const endY = Math.min(VH - 1, Math.ceil(cy + ry));
+      const invRx2 = 1 / (rx * rx || 1);
+      const invRy2 = 1 / (ry * ry || 1);
+      for (let y = startY; y <= endY; y++) {
+        const dy = y - cy;
+        const row = y * VW;
+        for (let x = startX; x <= endX; x++) {
+          const dx = x - cx;
+          if (dx * dx * invRx2 + dy * dy * invRy2 <= 1) {
+            const idx = row + x;
+            if (zVal < zBuffer[idx]) {
+              zBuffer[idx] = zVal;
+            }
+          }
+        }
+      }
+    }
+
+    function sampleDepthAt(x, y) {
+      const ix = Math.max(0, Math.min(VW - 1, Math.round(x)));
+      const iy = Math.max(0, Math.min(VH - 1, Math.round(y)));
+      return zBuffer[iy * VW + ix];
+    }
+
+    function depthToScale(z) {
+      return Math.max(0.72, Math.min(1.25, 1.32 - z * 0.00065));
+    }
+
+    function depthToFogAlpha(z) {
+      return Math.max(0, Math.min(0.38, (z - 340) / 1450));
+    }
+
+    const rasterCanvas = document.getElementById("rasterCanvas");
+    const rasterCtx = rasterCanvas.getContext("2d");
+    rasterCtx.imageSmoothingEnabled = false;
+
+    const vectorSvg = document.getElementById("vectorSvg");
+    const renderTitle = document.getElementById("renderTitle");
+    const renderDesc = document.getElementById("renderDesc");
+    const uiTitle = document.getElementById("uiTitle");
+    const uiDesc = document.getElementById("uiDesc");
+    const depthTitle = document.getElementById("depthTitle");
+    const depthDesc = document.getElementById("depthDesc");
+
+    let renderMode = "raster";
+    let uiType = "nondiegetic";
+    let depthOcclusionEnabled = true;
+    let showDepthHeatmap = false;
+    let zoomMode = false;
+
+    const keys = {};
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (k === "r") reloadAction();
+      if (k === "h") damageAction();
+      if (k === "b") toggleDepthHeatmap();
+      if (k === "z") zoomMode = !zoomMode;
+    });
+    window.addEventListener("keyup", (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    // 리듬 아레나 월드: 박자(beatPhase)에 맞춰 흔들리는 신시사이저 타워 & 사운드 웨이브 전투
+    const game = {
+      player: { x: 410, y: 465, z: 465, facing: 0, walkPhase: 0 },
+      hp: 84,
+      maxHp: 100,
+      ammo: 18,
+      maxAmmo: 24,
+      reserveAmmo: 96,
+      score: 28400,
+      gold: 5180,
+      exp: 720,
+      maxExp: 1000,
+      level: 19,
+      questTitle: "마스터 신스 코어 공명",
+      questDesc: "불협화음 노드 3기 동기화",
+      shrine: { x: 965, y: 255, z: 255 },
+      // 리듬에 맞춰 높이/글로우가 뛰는 신시사이저 필러
+      towers: [
+        { x: 560, y: 355, z: 355, w: 66, h: 118, color: "#22d3ee", band: 0 },
+        { x: 815, y: 395, z: 395, w: 72, h: 132, color: "#f472b6", band: 1.5 },
+        { x: 520, y: 545, z: 545, w: 68, h: 112, color: "#a3e635", band: 3.1 }
+      ],
+      enemies: [
+        { x: 755, y: 245, z: 245, hp: 80, maxHp: 100, reward: 120, name: "디스토션 드론" },
+        { x: 900, y: 485, z: 485, hp: 55, maxHp: 100, reward: 85, name: "노이즈 코어" },
+        { x: 675, y: 560, z: 560, hp: 100, maxHp: 100, reward: 150, name: "베이스 골렘" }
+      ],
+      pulses: [],
+      goldDrops: [
+        { x: 615, y: 315, z: 315, amount: 50 },
+        { x: 745, y: 440, z: 440, amount: 75 }
+      ],
+      damageFlash: 0,
+      beatTime: 0
+    };
+
+    let frameCounter = 0;
+    let fpsTimer = 0;
+    let displayFps = 60;
+
+    const renderInfoMap = {
+      raster: {
+        title: "현재 렌더링: 래스터 방식 (Raster Bitmap)",
+        desc: "480×270 픽셀 버퍼로 래스터라이징되어 네온 도트 감성을 보여줍니다. [Z] 확대 시 픽셀 경계를 확인할 수 있습니다."
+      },
+      vector: {
+        title: "현재 렌더링: 벡터 방식 (Vector SVG)",
+        desc: "수학적 경로(SVG)로 렌더링되어 확대해도 텍스트와 선의 경계가 매끄럽게 유지됩니다."
+      }
+    };
+
+    const uiInfoMap = {
+      nondiegetic: {
+        title: "현재 UI 유형: 비디제틱 (Non-Diegetic HUD)",
+        desc: "상단/하단/우측 고정 HUD에 체력, 펄스 에너지, 레이더 미니맵, 퀘스트 목표, 점수, 골드, EXP, FPS가 표시됩니다."
+      },
+      diegetic: {
+        title: "현재 UI 유형: 디제틱 (Diegetic In-World Gear)",
+        desc: "캐릭터 백팩 셀(체력/EXP), 소닉 블래스터 게이지, 홀로그램 모듈(레이더·퀘스트·골드·점수·FPS)에 통합됩니다."
+      },
+      spatial: {
+        title: "현재 UI 유형: 공간형 (Spatial 3D World UI)",
+        desc: "발밑 공명 링, 적 머리 위 HP/보상 바, 바닥 공명 유도선과 코어 마커가 3D 공간에 투영됩니다."
+      },
+      meta: {
+        title: "현재 UI 유형: 메타 (Meta Sensory Feedback)",
+        desc: "숫자 대신 핏빛 비네팅(체력), 펄스 과열 글로우, 경험치 오라, 외곽 위협 파동, 황금 유도선, 심박 파형(FPS)으로 전달합니다."
+      }
+    };
+
+    function updateDepthInfoLabel() {
+      if (showDepthHeatmap) {
+        depthTitle.textContent = "깊이 버퍼(Z-Buffer) 히트맵 보기 활성";
+        depthDesc.textContent = "밝은 시안은 카메라에 가까운 전경(z 작음), 어두운 남색은 먼 배경(z 큼)을 나타냅니다. [B] 키로 일반 장면으로 복귀할 수 있습니다.";
+      } else if (depthOcclusionEnabled) {
+        depthTitle.textContent = "깊이 버퍼(Z-Buffer) 차폐 & 원근 활성";
+        depthDesc.textContent = "신시사이저 타워 뒤로 지나갈 때 캐릭터/드론이 Z-버퍼 깊이 비교로 가려지며, 거리에 따른 원근 스케일과 깊이 안개가 적용됩니다.";
+      } else {
+        depthTitle.textContent = "깊이 버퍼(Z-Buffer) 차폐 OFF";
+        depthDesc.textContent = "깊이 차폐를 끄고 단순 2D 순서로 그렸을 때의 평면감을 비교할 수 있습니다.";
+      }
+    }
+
+    function toggleDepthHeatmap() {
+      showDepthHeatmap = !showDepthHeatmap;
+      document.getElementById("btnDepthMap").classList.toggle("active-depth", showDepthHeatmap);
+      updateDepthInfoLabel();
+    }
+
+    document.getElementById("btnDepthView").addEventListener("click", (e) => {
+      depthOcclusionEnabled = !depthOcclusionEnabled;
+      e.currentTarget.classList.toggle("active-depth", depthOcclusionEnabled);
+      e.currentTarget.textContent = depthOcclusionEnabled ? "Z-버퍼 차폐 ON" : "Z-버퍼 차폐 OFF";
+      updateDepthInfoLabel();
+    });
+
+    document.getElementById("btnDepthMap").addEventListener("click", toggleDepthHeatmap);
+
+    document.querySelectorAll("#renderModeGroup button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        renderMode = btn.dataset.render;
+        document.querySelectorAll("#renderModeGroup button").forEach((b) => b.classList.remove("active-render"));
+        btn.classList.add("active-render");
+        renderTitle.textContent = renderInfoMap[renderMode].title;
+        renderDesc.textContent = renderInfoMap[renderMode].desc;
+        syncLayerVisibility();
+      });
+    });
+
+    document.querySelectorAll("#uiTypeGroup button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        uiType = btn.dataset.ui;
+        document.querySelectorAll("#uiTypeGroup button").forEach((b) => b.classList.remove("active-ui"));
+        btn.classList.add("active-ui");
+        uiTitle.textContent = uiInfoMap[uiType].title;
+        uiDesc.textContent = uiInfoMap[uiType].desc;
+      });
+    });
+
+    function syncLayerVisibility() {
+      if (renderMode === "raster") {
+        rasterCanvas.classList.remove("hidden");
+        vectorSvg.classList.add("hidden");
+      } else {
+        rasterCanvas.classList.add("hidden");
+        vectorSvg.classList.remove("hidden");
+      }
+    }
+
+    function firePulseAt(tx, ty) {
+      if (game.ammo <= 0) return;
+      game.ammo -= 1;
+      const dx = tx - game.player.x;
+      const dy = ty - game.player.y;
+      const ang = Math.atan2(dy, dx);
+      game.player.facing = ang;
+      game.pulses.push({
+        x: game.player.x + Math.cos(ang) * 24,
+        y: game.player.y + Math.sin(ang) * 24,
+        z: game.player.y,
+        vx: Math.cos(ang) * 740,
+        vy: Math.sin(ang) * 740,
+        life: 1.2
+      });
+    }
+
+    function reloadAction() {
+      const need = game.maxAmmo - game.ammo;
+      if (need > 0 && game.reserveAmmo > 0) {
+        const take = Math.min(need, game.reserveAmmo);
+        game.ammo += take;
+        game.reserveAmmo -= take;
+      }
+    }
+
+    function damageAction() {
+      game.hp -= 25;
+      if (game.hp <= 10) game.hp = 100;
+      game.damageFlash = 1.0;
+    }
+
+    document.getElementById("btnCast").addEventListener("click", () => {
+      const target = game.enemies[0] || game.shrine;
+      firePulseAt(target.x, target.y);
+    });
+    document.getElementById("btnReload").addEventListener("click", reloadAction);
+    document.getElementById("btnDamage").addEventListener("click", damageAction);
+    document.getElementById("btnZoom").addEventListener("click", () => {
+      zoomMode = !zoomMode;
+    });
+
+    document.getElementById("viewport").addEventListener("click", (e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * VW;
+      const y = ((e.clientY - rect.top) / rect.height) * VH;
+      firePulseAt(x, y);
+    });
+
+    function getQuestDistance() {
+      return Math.round(Math.hypot(game.shrine.x - game.player.x, game.shrine.y - game.player.y) / 12);
+    }
+
+    // =========================================================================
+    // 1) 깊이 버퍼(Z-Buffer) & 리듬 아레나 입체 렌더링
+    // =========================================================================
+    function renderDepthScene(ctx) {
+      for (let y = 0; y < VH; y++) {
+        const baseZ = Math.max(80, y);
+        const row = y * VW;
+        for (let x = 0; x < VW; x++) {
+          zBuffer[row + x] = baseZ;
+        }
+      }
+
+      const beatPulse = Math.max(0, Math.sin(game.beatTime * 6.28));
+
+      game.towers.forEach((tw) => {
+        const dynH = tw.h + beatPulse * 14;
+        const halfW = tw.w * 0.5;
+        writeDepthRect(tw.x - halfW, tw.y - dynH, tw.w, dynH + 16, tw.z - 12);
+      });
+
+      writeDepthEllipse(game.shrine.x, game.shrine.y + 10, 44, 24, game.shrine.z - 8);
+
+      if (showDepthHeatmap) {
+        const data = depthImageData.data;
+        for (let i = 0; i < VW * VH; i++) {
+          const z = zBuffer[i];
+          const t = Math.max(0, Math.min(1, (z - 120) / 600));
+          const idx = i * 4;
+          data[idx]     = Math.round((1 - t) * 34 + t * 12);
+          data[idx + 1] = Math.round((1 - t) * 211 + t * 20);
+          data[idx + 2] = Math.round((1 - t) * 238 + t * 66);
+          data[idx + 3] = 255;
+        }
+        depthPreviewCtx.putImageData(depthImageData, 0, 0);
+        ctx.drawImage(depthPreviewCanvas, 0, 0);
+        return;
+      }
+
+      ctx.clearRect(0, 0, VW, VH);
+
+      const bgGrad = ctx.createRadialGradient(640, 360, 80, 640, 360, 850);
+      bgGrad.addColorStop(0, "#192547");
+      bgGrad.addColorStop(1, "#050710");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, VW, VH);
+
+      // 박자에 맞춰 빛나는 사운드 그리드
+      ctx.strokeStyle = `rgba(34, 211, 238, ${(0.09 + beatPulse * 0.08).toFixed(3)})`;
+      ctx.lineWidth = 1.2;
+      const tileW = 96, tileH = 48;
+      for (let gx = -8; gx <= 20; gx++) {
+        for (let gy = -4; gy <= 18; gy++) {
+          const sx = (gx - gy) * (tileW / 2) + 640;
+          const sy = (gx + gy) * (tileH / 2) + 60;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - tileH / 2);
+          ctx.lineTo(sx + tileW / 2, sy);
+          ctx.lineTo(sx, sy + tileH / 2);
+          ctx.lineTo(sx - tileW / 2, sy);
+          ctx.closePath();
+          ctx.stroke();
+        }
+      }
+
+      const renderables = [];
+
+      // 마스터 신스 코어(제단)
+      renderables.push({
+        z: game.shrine.z,
+        draw: () => {
+          const sh = game.shrine;
+          const sc = depthToScale(sh.z);
+          ctx.save();
+          ctx.translate(sh.x, sh.y);
+          ctx.scale(sc, sc);
+          ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
+          ctx.beginPath(); ctx.ellipse(0, 18, 66 + beatPulse * 8, 30, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#162038";
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.roundRect(-28, -44, 56, 62, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#f472b6";
+          ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(14, -14); ctx.lineTo(0, 6); ctx.lineTo(-14, -14); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+      });
+
+      // 입체 신시사이저 타워
+      game.towers.forEach((tw) => {
+        renderables.push({
+          z: tw.z,
+          draw: () => {
+            const sc = depthToScale(tw.z);
+            const localPulse = Math.max(0, Math.sin(game.beatTime * 6.28 + tw.band));
+            const w = tw.w * sc;
+            const h = (tw.h + localPulse * 14) * sc;
+            const x = tw.x - w * 0.5;
+            const y = tw.y - h;
+
+            ctx.save();
+            ctx.fillStyle = "rgba(0, 0, 0, 0.52)";
+            ctx.beginPath(); ctx.ellipse(tw.x, tw.y + 8 * sc, w * 0.65, 16 * sc, 0, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = "#151f36";
+            ctx.strokeStyle = tw.color;
+            ctx.lineWidth = 2.2;
+            ctx.fillRect(x, y, w * 0.72, h);
+            ctx.strokeRect(x, y, w * 0.72, h);
+
+            ctx.fillStyle = "#0b1020";
+            ctx.fillRect(x + w * 0.72, y + 6 * sc, w * 0.28, h - 6 * sc);
+            ctx.strokeRect(x + w * 0.72, y + 6 * sc, w * 0.28, h - 6 * sc);
+
+            // 이퀄라이저 발광 바
+            ctx.fillStyle = tw.color;
+            const eqH = (16 + localPulse * 28) * sc;
+            ctx.fillRect(x + w * 0.2, y + h - eqH - 12 * sc, w * 0.32, eqH);
+
+            const fog = depthToFogAlpha(tw.z);
+            if (fog > 0) {
+              ctx.fillStyle = `rgba(11, 16, 32, ${fog.toFixed(2)})`;
+              ctx.fillRect(x, y, w, h + 6 * sc);
+            }
+            ctx.restore();
+          }
+        });
+      });
+
+      // 비트 코인 드롭
+      game.goldDrops.forEach((g) => {
+        renderables.push({
+          z: g.z,
+          draw: () => {
+            const sc = depthToScale(g.z);
+            ctx.fillStyle = "#facc15";
+            ctx.beginPath(); ctx.arc(g.x, g.y, 7 * sc, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "#fef08a";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        });
+      });
+
+      // 적 드론/골렘
+      game.enemies.forEach((en) => {
+        renderables.push({
+          z: en.z,
+          draw: () => {
+            const sc = depthToScale(en.z);
+            ctx.save();
+            ctx.translate(en.x, en.y);
+            ctx.scale(sc, sc);
+            ctx.fillStyle = "rgba(0,0,0,0.45)";
+            ctx.beginPath(); ctx.ellipse(0, 24, 24, 11, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#1b243b";
+            ctx.strokeStyle = "#f472b6";
+            ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.roundRect(-20, -24, 40, 46, 10); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = "#f472b6";
+            ctx.fillRect(-11, -10, 22, 6);
+            const fog = depthToFogAlpha(en.z);
+            if (fog > 0) {
+              ctx.fillStyle = `rgba(11, 16, 32, ${fog.toFixed(2)})`;
+              ctx.beginPath(); ctx.roundRect(-20, -24, 40, 46, 10); ctx.fill();
+            }
+            ctx.restore();
+          }
+        });
+      });
+
+      // 플레이어
+      renderables.push({
+        z: game.player.z,
+        draw: () => {
+          const p = game.player;
+          const sc = depthToScale(p.z);
+          const bob = Math.sin(p.walkPhase) * 3;
+          ctx.save();
+          ctx.translate(p.x, p.y + bob);
+          ctx.scale(sc, sc);
+
+          ctx.fillStyle = "rgba(0,0,0,0.5)";
+          ctx.beginPath(); ctx.ellipse(0, 26 - bob, 26, 12, 0, 0, Math.PI * 2); ctx.fill();
+
+          ctx.fillStyle = "#0f172a";
+          ctx.strokeStyle = "#22d3ee";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.roundRect(-18, -26, 36, 48, 12); ctx.fill(); ctx.stroke();
+
+          ctx.fillStyle = "#1e293b";
+          ctx.strokeStyle = "#a3e635";
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(-26, -18, 14, 30, 4); ctx.fill(); ctx.stroke();
+
+          ctx.save();
+          ctx.rotate(p.facing);
+          ctx.fillStyle = "#334155";
+          ctx.strokeStyle = "#94a3b8";
+          ctx.lineWidth = 2;
+          ctx.fillRect(8, -5, 34, 10);
+          ctx.strokeRect(8, -5, 34, 10);
+          ctx.restore();
+
+          const fog = depthToFogAlpha(p.z);
+          if (fog > 0) {
+            ctx.fillStyle = `rgba(11, 16, 32, ${fog.toFixed(2)})`;
+            ctx.beginPath(); ctx.roundRect(-18, -26, 36, 48, 12); ctx.fill();
+          }
+
+          ctx.restore();
+        }
+      });
+
+      renderables.sort((a, b) => b.z - a.z);
+      renderables.forEach((item) => item.draw());
+
+      if (depthOcclusionEnabled) {
+        game.towers.forEach((tw) => {
+          const sc = depthToScale(tw.z);
+          const localPulse = Math.max(0, Math.sin(game.beatTime * 6.28 + tw.band));
+          const w = tw.w * sc;
+          const h = (tw.h + localPulse * 14) * sc;
+          const x = tw.x - w * 0.5;
+          const y = tw.y - h;
+          const charBehind = (game.player.z > tw.z - 12) &&
+            Math.abs(game.player.x - tw.x) < w * 0.75 &&
+            game.player.y < tw.y + 10 && game.player.y > y - 20;
+          const enemyBehind = game.enemies.some((en) =>
+            en.z > tw.z - 12 && Math.abs(en.x - tw.x) < w * 0.75 && en.y < tw.y + 10
+          );
+          if (charBehind || enemyBehind) {
+            ctx.save();
+            ctx.fillStyle = "#151f36";
+            ctx.strokeStyle = tw.color;
+            ctx.lineWidth = 2.2;
+            ctx.fillRect(x, y, w * 0.72, h);
+            ctx.strokeRect(x, y, w * 0.72, h);
+            ctx.fillStyle = "#0b1020";
+            ctx.fillRect(x + w * 0.72, y + 6 * sc, w * 0.28, h - 6 * sc);
+            ctx.strokeRect(x + w * 0.72, y + 6 * sc, w * 0.28, h - 6 * sc);
+            ctx.restore();
+          }
+        });
+      }
+
+      game.pulses.forEach((pr) => {
+        const bufZ = sampleDepthAt(pr.x, pr.y);
+        if (depthOcclusionEnabled && pr.z > bufZ + 8) return;
+        const sc = depthToScale(pr.z);
+        ctx.fillStyle = "#22d3ee";
+        ctx.beginPath(); ctx.arc(pr.x, pr.y, 6.5 * sc, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    // =========================================================================
+    // 2) 래스터 & 벡터 UI 렌더링 (4가지 UI 유형 + 8대 요소 유지)
+    // =========================================================================
+    function renderRasterUI() {
+      const rw = rasterCanvas.width;
+      const rh = rasterCanvas.height;
+      rasterCtx.clearRect(0, 0, rw, rh);
+      rasterCtx.save();
+      rasterCtx.scale(rw / VW, rh / VH);
+      drawUI2D(rasterCtx);
+      rasterCtx.restore();
+      rasterCtx.fillStyle = "rgba(0, 0, 0, 0.14)";
+      for (let y = 0; y < rh; y += 2) {
+        rasterCtx.fillRect(0, y, rw, 1);
+      }
+    }
+
+    function drawUI2D(ctx) {
+      const p = game.player;
+      const qDist = getQuestDistance();
+
+      if (uiType === "nondiegetic") {
+        drawPanel(ctx, 22, 18, 140, 34, "rgba(11,16,32,0.86)", "#22d3ee");
+        ctx.fillStyle = "#a3e635";
+        ctx.font = "bold 15px monospace";
+        ctx.fillText(`FPS: ${displayFps}`, 36, 40);
+
+        drawPanel(ctx, 178, 18, 460, 34, "rgba(11,16,32,0.86)", "#475d96");
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillText(`SCORE ${game.score.toLocaleString()}`, 194, 40);
+        ctx.fillStyle = "#facc15";
+        ctx.fillText(`GOLD ${game.gold}G`, 365, 40);
+        ctx.fillStyle = "#c084fc";
+        ctx.fillText(`LV.${game.level}`, 525, 40);
+
+        ctx.fillStyle = "#172038";
+        ctx.fillRect(178, 58, 460, 8);
+        ctx.fillStyle = "#c084fc";
+        ctx.fillRect(178, 58, 460 * (game.exp / game.maxExp), 8);
+
+        drawPanel(ctx, 1068, 18, 190, 190, "rgba(11,16,32,0.9)", "#22d3ee");
+        ctx.strokeStyle = "rgba(34,211,238,0.3)";
+        ctx.strokeRect(1082, 32, 162, 162);
+        const pxMap = 1082 + (p.x / VW) * 162;
+        const pyMap = 32 + (p.y / VH) * 162;
+        const sxMap = 1082 + (game.shrine.x / VW) * 162;
+        const syMap = 32 + (game.shrine.y / VH) * 162;
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(sxMap - 4, syMap - 4, 8, 8);
+        game.enemies.forEach((en) => {
+          ctx.fillStyle = "#f472b6";
+          ctx.fillRect(1082 + (en.x / VW) * 162 - 3, 32 + (en.y / VH) * 162 - 3, 6, 6);
+        });
+        ctx.fillStyle = "#22d3ee";
+        ctx.beginPath(); ctx.arc(pxMap, pyMap, 5, 0, Math.PI * 2); ctx.fill();
+
+        drawPanel(ctx, 978, 222, 280, 74, "rgba(11,16,32,0.86)", "#facc15");
+        ctx.fillStyle = "#facc15";
+        ctx.font = "bold 14px sans-serif";
+        ctx.fillText(`◆ ${game.questTitle}`, 992, 246);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "13px sans-serif";
+        ctx.fillText(`${game.questDesc} (${qDist}m)`, 992, 270);
+
+        drawPanel(ctx, 22, 620, 310, 76, "rgba(11,16,32,0.9)", "#a3e635");
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "bold 12px monospace";
+        ctx.fillText("VITALITY / SHIELD", 38, 642);
+        ctx.fillStyle = game.hp <= 30 ? "#f472b6" : "#a3e635";
+        ctx.font = "bold 24px monospace";
+        ctx.fillText(`${game.hp} / ${game.maxHp}`, 38, 674);
+        ctx.fillStyle = "#172038";
+        ctx.fillRect(190, 656, 126, 15);
+        ctx.fillStyle = game.hp <= 30 ? "#f472b6" : "#a3e635";
+        ctx.fillRect(190, 656, 126 * (game.hp / game.maxHp), 15);
+
+        drawPanel(ctx, 978, 620, 280, 76, "rgba(11,16,32,0.9)", "#22d3ee");
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "bold 12px monospace";
+        ctx.fillText("SONIC PULSE CELLS", 994, 642);
+        ctx.fillStyle = game.ammo <= 5 ? "#f472b6" : "#22d3ee";
+        ctx.font = "bold 25px monospace";
+        ctx.fillText(`${game.ammo} / ${game.reserveAmmo}`, 994, 674);
+      } else if (uiType === "diegetic") {
+        ctx.fillStyle = "#a3e635";
+        const hpH = 26 * (game.hp / game.maxHp);
+        ctx.fillRect(p.x - 24, p.y + 10 - hpH, 5, hpH);
+        ctx.fillStyle = "#c084fc";
+        const expH = 26 * (game.exp / game.maxExp);
+        ctx.fillRect(p.x - 17, p.y + 10 - expH, 4, expH);
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.facing);
+        ctx.fillStyle = game.ammo <= 5 ? "#f472b6" : "#22d3ee";
+        ctx.fillRect(10, -3, 30 * (game.ammo / game.maxAmmo), 6);
+        ctx.restore();
+
+        const hx = p.x - 145, hy = p.y - 125;
+        drawPanel(ctx, hx, hy, 195, 86, "rgba(8, 36, 54, 0.76)", "#22d3ee");
+        ctx.strokeStyle = "rgba(34,211,238,0.45)";
+        ctx.beginPath(); ctx.moveTo(p.x - 10, p.y - 22); ctx.lineTo(hx + 170, hy + 86); ctx.stroke();
+
+        ctx.beginPath(); ctx.arc(hx + 34, hy + 43, 24, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#22d3ee"; ctx.fillRect(hx + 32, hy + 41, 4, 4);
+        ctx.fillStyle = "#facc15"; ctx.fillRect(hx + 46, hy + 30, 4, 4);
+        ctx.fillStyle = "#f472b6"; ctx.fillRect(hx + 42, hy + 48, 4, 4);
+
+        ctx.fillStyle = "#facc15";
+        ctx.font = "bold 10px monospace";
+        ctx.fillText(`Q:${qDist}m · ${game.gold}G`, hx + 66, hy + 24);
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillText(`PT:${game.score}`, hx + 66, hy + 40);
+        ctx.fillStyle = "#a3e635";
+        ctx.fillText(`HP:${game.hp} AM:${game.ammo}`, hx + 66, hy + 56);
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText(`LV.${game.level} · ${displayFps}FPS`, hx + 66, hy + 72);
+      } else if (uiType === "spatial") {
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
+        ctx.setLineDash([8, 6]);
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y + 22); ctx.lineTo(game.shrine.x, game.shrine.y + 18); ctx.stroke();
+        ctx.setLineDash([]);
+
+        drawPanel(ctx, game.shrine.x - 95, game.shrine.y - 102, 190, 44, "rgba(11,16,32,0.86)", "#facc15");
+        ctx.fillStyle = "#facc15";
+        ctx.font = "bold 12px sans-serif";
+        ctx.fillText(`▼ ${game.questTitle}`, game.shrine.x - 86, game.shrine.y - 83);
+        ctx.fillStyle = "#f1f5f9";
+        ctx.font = "11px monospace";
+        ctx.fillText(`남은 거리: ${qDist}m`, game.shrine.x - 86, game.shrine.y - 66);
+
+        ctx.strokeStyle = "#a3e635";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 26, 46, 20, 0, Math.PI * 0.1, Math.PI * (0.1 + 0.8 * (game.hp / game.maxHp)));
+        ctx.stroke();
+
+        ctx.strokeStyle = "#22d3ee";
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 26, 46, 20, 0, Math.PI * 1.1, Math.PI * (1.1 + 0.8 * (game.ammo / game.maxAmmo)));
+        ctx.stroke();
+
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "bold 11px monospace";
+        ctx.fillText(`HP ${game.hp} | PULSE ${game.ammo} | LV.${game.level} | ${displayFps}FPS`, p.x - 110, p.y + 62);
+        ctx.fillStyle = "#facc15";
+        ctx.fillText(`SCORE ${game.score} · ${game.gold}G`, p.x - 68, p.y + 77);
+
+        game.enemies.forEach((en) => {
+          ctx.fillStyle = "rgba(11,16,32,0.82)";
+          ctx.fillRect(en.x - 45, en.y - 52, 90, 22);
+          ctx.fillStyle = "#f472b6";
+          ctx.fillRect(en.x - 41, en.y - 36, 82 * (en.hp / en.maxHp), 4);
+          ctx.fillStyle = "#f1f5f9";
+          ctx.font = "bold 10px monospace";
+          ctx.fillText(`${en.hp}HP · +${en.reward}G`, en.x - 41, en.y - 41);
+        });
+      } else if (uiType === "meta") {
+        const hpRatio = game.hp / game.maxHp;
+        const alpha = Math.max(0.1, (1 - hpRatio) * 0.78 + game.damageFlash * 0.35);
+        const vig = ctx.createRadialGradient(640, 360, 260, 640, 360, 690);
+        vig.addColorStop(0, "rgba(0,0,0,0)");
+        vig.addColorStop(1, `rgba(244, 114, 182, ${alpha.toFixed(2)})`);
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, VW, VH);
+
+        const expRatio = game.exp / game.maxExp;
+        ctx.strokeStyle = `rgba(192, 132, 252, ${(0.35 + expRatio * 0.55).toFixed(2)})`;
+        ctx.lineWidth = 3 + expRatio * 4;
+        ctx.beginPath(); ctx.ellipse(p.x, p.y + 24, 34 + expRatio * 14, 15 + expRatio * 6, 0, 0, Math.PI * 2); ctx.stroke();
+
+        if (game.ammo <= 6) {
+          ctx.fillStyle = "rgba(244, 114, 182, 0.45)";
+          ctx.beginPath(); ctx.arc(p.x + Math.cos(p.facing) * 32, p.y + Math.sin(p.facing) * 32, 22, 0, Math.PI * 2); ctx.fill();
+        }
+
+        game.enemies.forEach((en) => {
+          const ang = Math.atan2(en.y - p.y, en.x - p.x);
+          ctx.fillStyle = "rgba(244, 114, 182, 0.45)";
+          ctx.beginPath(); ctx.arc(640 + Math.cos(ang) * 590, 360 + Math.sin(ang) * 320, 24, 0, Math.PI * 2); ctx.fill();
+        });
+
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.35)";
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(game.shrine.x, game.shrine.y); ctx.stroke();
+
+        ctx.strokeStyle = "#a3e635";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let x = 24; x <= 200; x += 6) {
+          const py = 34 + Math.sin(x * 0.14 + game.beatTime * 8) * (hpRatio < 0.4 ? 12 : 5);
+          if (x === 24) ctx.moveTo(x, py); else ctx.lineTo(x, py);
+        }
+        ctx.stroke();
+      }
+    }
+
+    function drawPanel(ctx, x, y, w, h, fill, stroke) {
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 2;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeRect(x, y, w, h);
+    }
+
+    function renderVectorUI() {
+      const p = game.player;
+      const qDist = getQuestDistance();
+      let svg = `
+        <defs>
+          <radialGradient id="metaVig" cx="50%" cy="50%" r="60%">
+            <stop offset="45%" stop-color="#000000" stop-opacity="0"/>
+            <stop offset="100%" stop-color="#f472b6" stop-opacity="${Math.max(0.1, (1 - game.hp / game.maxHp) * 0.78 + game.damageFlash * 0.35).toFixed(2)}"/>
+          </radialGradient>
+        </defs>
+      `;
+
+      if (uiType === "nondiegetic") {
+        const hpColor = game.hp <= 30 ? "#f472b6" : "#a3e635";
+        const ammoColor = game.ammo <= 5 ? "#f472b6" : "#22d3ee";
+        const enemyDots = game.enemies.map((en) =>
+          `<rect x="${(1082 + (en.x / VW) * 162 - 3).toFixed(1)}" y="${(32 + (en.y / VH) * 162 - 3).toFixed(1)}" width="6" height="6" fill="#f472b6"/>`
+        ).join("");
+
+        svg += `
+          <rect x="22" y="18" width="140" height="34" rx="6" fill="rgba(11,16,32,0.86)" stroke="#22d3ee" stroke-width="2"/>
+          <text x="36" y="40" fill="#a3e635" font-family="monospace" font-weight="800" font-size="15">FPS: ${displayFps}</text>
+          <rect x="178" y="18" width="460" height="34" rx="6" fill="rgba(11,16,32,0.86)" stroke="#475d96" stroke-width="2"/>
+          <text x="194" y="40" fill="#f1f5f9" font-family="monospace" font-weight="800" font-size="15">SCORE ${game.score.toLocaleString()}</text>
+          <text x="365" y="40" fill="#facc15" font-family="monospace" font-weight="800" font-size="15">GOLD ${game.gold}G</text>
+          <text x="525" y="40" fill="#c084fc" font-family="monospace" font-weight="800" font-size="15">LV.${game.level}</text>
+          <rect x="178" y="58" width="460" height="8" rx="4" fill="#172038"/>
+          <rect x="178" y="58" width="${(460 * (game.exp / game.maxExp)).toFixed(1)}" height="8" rx="4" fill="#c084fc"/>
+          <rect x="1068" y="18" width="190" height="190" rx="10" fill="rgba(11,16,32,0.9)" stroke="#22d3ee" stroke-width="2"/>
+          <rect x="1082" y="32" width="162" height="162" fill="none" stroke="rgba(34,211,238,0.3)"/>
+          <rect x="${(1082 + (game.shrine.x / VW) * 162 - 4).toFixed(1)}" y="${(32 + (game.shrine.y / VH) * 162 - 4).toFixed(1)}" width="8" height="8" fill="#facc15"/>
+          ${enemyDots}
+          <circle cx="${(1082 + (p.x / VW) * 162).toFixed(1)}" cy="${(32 + (p.y / VH) * 162).toFixed(1)}" r="5" fill="#22d3ee"/>
+          <rect x="978" y="222" width="280" height="74" rx="8" fill="rgba(11,16,32,0.86)" stroke="#facc15" stroke-width="2"/>
+          <text x="992" y="246" fill="#facc15" font-weight="800" font-size="14">◆ ${game.questTitle}</text>
+          <text x="992" y="270" fill="#e2e8f0" font-size="13">${game.questDesc} (${qDist}m)</text>
+          <rect x="22" y="620" width="310" height="76" rx="8" fill="rgba(11,16,32,0.9)" stroke="${hpColor}" stroke-width="2"/>
+          <text x="38" y="642" fill="#94a3b8" font-family="monospace" font-weight="700" font-size="12">VITALITY / SHIELD</text>
+          <text x="38" y="674" fill="${hpColor}" font-family="monospace" font-weight="800" font-size="24">${game.hp} / ${game.maxHp}</text>
+          <rect x="190" y="656" width="126" height="15" rx="4" fill="#172038"/>
+          <rect x="190" y="656" width="${(126 * (game.hp / game.maxHp)).toFixed(1)}" height="15" rx="4" fill="${hpColor}"/>
+          <rect x="978" y="620" width="280" height="76" rx="8" fill="rgba(11,16,32,0.9)" stroke="${ammoColor}" stroke-width="2"/>
+          <text x="994" y="642" fill="#94a3b8" font-family="monospace" font-weight="700" font-size="12">SONIC PULSE CELLS</text>
+          <text x="994" y="674" fill="${ammoColor}" font-family="monospace" font-weight="800" font-size="25">${game.ammo} / ${game.reserveAmmo}</text>
+        `;
+      } else if (uiType === "diegetic") {
+        const hpH = 26 * (game.hp / game.maxHp);
+        const expH = 26 * (game.exp / game.maxExp);
+        const hx = p.x - 145, hy = p.y - 125;
+        const gunDeg = p.facing * (180 / Math.PI);
+        svg += `
+          <rect x="${(p.x - 24).toFixed(1)}" y="${(p.y + 10 - hpH).toFixed(1)}" width="5" height="${hpH.toFixed(1)}" fill="#a3e635"/>
+          <rect x="${(p.x - 17).toFixed(1)}" y="${(p.y + 10 - expH).toFixed(1)}" width="4" height="${expH.toFixed(1)}" fill="#c084fc"/>
+          <g transform="translate(${p.x.toFixed(1)}, ${p.y.toFixed(1)}) rotate(${gunDeg.toFixed(2)})">
+            <rect x="10" y="-3" width="${(30 * (game.ammo / game.maxAmmo)).toFixed(1)}" height="6" fill="${game.ammo <= 5 ? "#f472b6" : "#22d3ee"}"/>
+          </g>
+          <line x1="${(p.x - 10).toFixed(1)}" y1="${(p.y - 22).toFixed(1)}" x2="${(hx + 170).toFixed(1)}" y2="${(hy + 86).toFixed(1)}" stroke="rgba(34,211,238,0.45)" stroke-width="1.5"/>
+          <rect x="${hx.toFixed(1)}" y="${hy.toFixed(1)}" width="195" height="86" rx="8" fill="rgba(8,36,54,0.76)" stroke="#22d3ee" stroke-width="1.8"/>
+          <circle cx="${(hx + 34).toFixed(1)}" cy="${(hy + 43).toFixed(1)}" r="24" fill="none" stroke="#22d3ee" stroke-width="1.5"/>
+          <circle cx="${(hx + 34).toFixed(1)}" cy="${(hy + 43).toFixed(1)}" r="3" fill="#22d3ee"/>
+          <circle cx="${(hx + 48).toFixed(1)}" cy="${(hy + 32).toFixed(1)}" r="3" fill="#facc15"/>
+          <circle cx="${(hx + 44).toFixed(1)}" cy="${(hy + 50).toFixed(1)}" r="3" fill="#f472b6"/>
+          <text x="${(hx + 66).toFixed(1)}" y="${(hy + 24).toFixed(1)}" fill="#facc15" font-family="monospace" font-weight="800" font-size="10">Q:${qDist}m · ${game.gold}G</text>
+          <text x="${(hx + 66).toFixed(1)}" y="${(hy + 40).toFixed(1)}" fill="#f1f5f9" font-family="monospace" font-weight="800" font-size="10">PT:${game.score}</text>
+          <text x="${(hx + 66).toFixed(1)}" y="${(hy + 56).toFixed(1)}" fill="#a3e635" font-family="monospace" font-weight="800" font-size="10">HP:${game.hp} AM:${game.ammo}</text>
+          <text x="${(hx + 66).toFixed(1)}" y="${(hy + 72).toFixed(1)}" fill="#94a3b8" font-family="monospace" font-weight="800" font-size="10">LV.${game.level} · ${displayFps}FPS</text>
+        `;
+      } else if (uiType === "spatial") {
+        const enemyBars = game.enemies.map((en) => `
+          <rect x="${(en.x - 45).toFixed(1)}" y="${(en.y - 52).toFixed(1)}" width="90" height="22" rx="4" fill="rgba(11,16,32,0.82)"/>
+          <text x="${(en.x - 41).toFixed(1)}" y="${(en.y - 41).toFixed(1)}" fill="#f1f5f9" font-family="monospace" font-weight="700" font-size="10">${en.hp}HP · +${en.reward}G</text>
+          <rect x="${(en.x - 41).toFixed(1)}" y="${(en.y - 36).toFixed(1)}" width="${(82 * (en.hp / en.maxHp)).toFixed(1)}" height="4" rx="2" fill="#f472b6"/>
+        `).join("");
+        svg += `
+          <line x1="${p.x.toFixed(1)}" y1="${(p.y + 22).toFixed(1)}" x2="${game.shrine.x}" y2="${game.shrine.y + 18}" stroke="rgba(250,204,21,0.55)" stroke-width="3" stroke-dasharray="8 6"/>
+          <rect x="${game.shrine.x - 95}" y="${game.shrine.y - 102}" width="190" height="44" rx="6" fill="rgba(11,16,32,0.86)" stroke="#facc15" stroke-width="2"/>
+          <text x="${game.shrine.x - 86}" y="${game.shrine.y - 83}" fill="#facc15" font-weight="800" font-size="12">▼ ${game.questTitle}</text>
+          <text x="${game.shrine.x - 86}" y="${game.shrine.y - 66}" fill="#f1f5f9" font-family="monospace" font-size="11">남은 거리: ${qDist}m</text>
+          <ellipse cx="${p.x.toFixed(1)}" cy="${(p.y + 26).toFixed(1)}" rx="46" ry="20" fill="none" stroke="#a3e635" stroke-width="4" stroke-dasharray="${(110 * (game.hp / game.maxHp)).toFixed(1)} 220"/>
+          <ellipse cx="${p.x.toFixed(1)}" cy="${(p.y + 26).toFixed(1)}" rx="52" ry="23" fill="none" stroke="#22d3ee" stroke-width="3" stroke-dasharray="${(120 * (game.ammo / game.maxAmmo)).toFixed(1)} 240" transform="rotate(180 ${p.x.toFixed(1)} ${(p.y + 26).toFixed(1)})"/>
+          <text x="${(p.x - 110).toFixed(1)}" y="${(p.y + 62).toFixed(1)}" fill="#e2e8f0" font-family="monospace" font-weight="800" font-size="11">HP ${game.hp} | PULSE ${game.ammo} | LV.${game.level} | ${displayFps}FPS</text>
+          <text x="${(p.x - 68).toFixed(1)}" y="${(p.y + 77).toFixed(1)}" fill="#facc15" font-family="monospace" font-weight="800" font-size="11">SCORE ${game.score} · ${game.gold}G</text>
+          ${enemyBars}
+        `;
+      } else if (uiType === "meta") {
+        const expRatio = game.exp / game.maxExp;
+        const glows = game.enemies.map((en) => {
+          const ang = Math.atan2(en.y - p.y, en.x - p.x);
+          return `<circle cx="${(640 + Math.cos(ang) * 590).toFixed(1)}" cy="${(360 + Math.sin(ang) * 320).toFixed(1)}" r="24" fill="rgba(244,114,182,0.45)"/>`;
+        }).join("");
+        let pts = [];
+        for (let x = 24; x <= 200; x += 6) {
+          const py = 34 + Math.sin(x * 0.14 + game.beatTime * 8) * (game.hp < 40 ? 12 : 5);
+          pts.push(`${x},${py.toFixed(1)}`);
+        }
+        svg += `
+          <rect x="0" y="0" width="1280" height="720" fill="url(#metaVig)"/>
+          <ellipse cx="${p.x.toFixed(1)}" cy="${(p.y + 24).toFixed(1)}" rx="${(34 + expRatio * 14).toFixed(1)}" ry="${(15 + expRatio * 6).toFixed(1)}" fill="none" stroke="#c084fc" stroke-width="${(3 + expRatio * 4).toFixed(1)}"/>
+          ${game.ammo <= 6 ? `<circle cx="${(p.x + Math.cos(p.facing) * 32).toFixed(1)}" cy="${(p.y + Math.sin(p.facing) * 32).toFixed(1)}" r="22" fill="rgba(244,114,182,0.45)"/>` : ""}
+          ${glows}
+          <line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${game.shrine.x}" y2="${game.shrine.y}" stroke="rgba(250,204,21,0.35)" stroke-width="5"/>
+          <polyline points="${pts.join(" ")}" fill="none" stroke="#a3e635" stroke-width="2.5" stroke-linecap="round"/>
+        `;
+      }
+
+      vectorSvg.innerHTML = svg;
+    }
+
+    // =========================================================================
+    // 3) 게임 시뮬레이션 업데이트 & 메인 루프
+    // =========================================================================
+    function update(dt) {
+      game.beatTime += dt;
+      game.damageFlash = Math.max(0, game.damageFlash - dt * 2.2);
+
+      let mx = 0, my = 0;
+      if (keys["w"] || keys["arrowup"]) my -= 1;
+      if (keys["s"] || keys["arrowdown"]) my += 1;
+      if (keys["a"] || keys["arrowleft"]) mx -= 1;
+      if (keys["d"] || keys["arrowright"]) mx += 1;
+
+      if (mx !== 0 || my !== 0) {
+        const len = Math.hypot(mx, my);
+        mx /= len; my /= len;
+        game.player.x = Math.max(80, Math.min(VW - 80, game.player.x + mx * 260 * dt));
+        game.player.y = Math.max(110, Math.min(VH - 70, game.player.y + my * 260 * dt));
+        game.player.z = game.player.y;
+        game.player.facing = Math.atan2(my, mx);
+        game.player.walkPhase += dt * 12;
+      }
+
+      game.goldDrops = game.goldDrops.filter((g) => {
+        if (Math.hypot(g.x - game.player.x, g.y - game.player.y) < 38) {
+          game.gold += g.amount;
+          game.score += g.amount * 5;
+          return false;
+        }
+        return true;
+      });
+
+      game.pulses = game.pulses.filter((pr) => {
+        pr.x += pr.vx * dt;
+        pr.y += pr.vy * dt;
+        pr.z = pr.y;
+        pr.life -= dt;
+
+        for (const en of game.enemies) {
+          if (Math.hypot(pr.x - en.x, pr.y - en.y) < 28) {
+            en.hp -= 25;
+            game.score += 200;
+            if (en.hp <= 0) {
+              en.hp = en.maxHp;
+              game.gold += en.reward;
+              game.exp += 220;
+              if (game.exp >= game.maxExp) {
+                game.exp -= game.maxExp;
+                game.level += 1;
+              }
+            }
+            return false;
+          }
+        }
+        return pr.life > 0;
+      });
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      frameCounter += 1;
+      fpsTimer += dt;
+      if (fpsTimer >= 0.4) {
+        displayFps = Math.round(frameCounter / fpsTimer);
+        frameCounter = 0;
+        fpsTimer = 0;
+      }
+
+      update(dt);
+      renderDepthScene(sceneCtx);
+
+      if (renderMode === "raster") {
+        renderRasterUI();
+      } else {
+        renderVectorUI();
+      }
+
+      const zoomStyle = zoomMode ? "scale(2.1) translate(-12%, -16%)" : "scale(1)";
+      sceneCanvas.style.transform = zoomStyle;
+      rasterCanvas.style.transform = zoomStyle;
+      vectorSvg.style.transform = zoomStyle;
+
+      requestAnimationFrame(loop);
+    }
+
+    syncLayerVisibility();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
