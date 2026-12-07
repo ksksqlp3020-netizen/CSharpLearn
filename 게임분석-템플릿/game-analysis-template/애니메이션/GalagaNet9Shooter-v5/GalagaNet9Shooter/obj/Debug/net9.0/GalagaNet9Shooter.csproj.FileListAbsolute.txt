@@ -1,0 +1,17 @@
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\bin\Debug\net9.0\GalagaNet9Shooter.exe
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\bin\Debug\net9.0\GalagaNet9Shooter.deps.json
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\bin\Debug\net9.0\GalagaNet9Shooter.runtimeconfig.json
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\bin\Debug\net9.0\GalagaNet9Shooter.runtimeconfig.dev.json
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\bin\Debug\net9.0\GalagaNet9Shooter.dll
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\bin\Debug\net9.0\GalagaNet9Shooter.pdb
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\obj\Debug\net9.0\GalagaNet9Shooter.GeneratedMSBuildEditorConfig.editorconfig
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\obj\Debug\net9.0\GalagaNet9Shooter.AssemblyInfoInputs.cache
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\obj\Debug\net9.0\GalagaNet9Shooter.AssemblyInfo.cs
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\obj\Debug\net9.0\GalagaNet9Shooter.csproj.CoreCompileInputs.cache
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\obj\Debug\net9.0\GalagaNet9Shooter.sourcelink.json
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\obj\Debug\net9.0\GalagaNet9Shooter.dll
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\obj\Debug\net9.0\refint\GalagaNet9Shooter.dll
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\obj\Debug\net9.0\GalagaNet9Shooter.pdb
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\obj\Debug\net9.0\GalagaNet9Shooter.genruntimeconfig.cache
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\obj\Debug\net9.0\ref\GalagaNet9Shooter.dll
+C:\DEV_ISB\Gameprogram\CSharpLearn\게임분석-템플릿\game-analysis-template\애니메이션\GalagaNet9Shooter-v5\GalagaNet9Shooter\obj\Debug\net9.0\GalagaNe.1D244966.Up2Date

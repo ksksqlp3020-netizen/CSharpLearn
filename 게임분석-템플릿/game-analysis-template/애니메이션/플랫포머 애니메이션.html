@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>게임 애니메이션 3대 기법 플랫포머 — Sprite / Tween / Spine + 동전 UI Tween</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: #131a2b;
+      --panel-2: #1c263d;
+      --border: #314266;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --sprite: #f97316;
+      --tween: #38bdf8;
+      --spine: #a855f7;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: radial-gradient(circle at top, #1b2742, var(--bg) 78%);
+      color: var(--text);
+      font-family: "Pretendard", "Noto Sans KR", -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 1220px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .header h1 {
+      font-size: 1.18rem;
+      color: #f8fafc;
+      letter-spacing: -0.02em;
+    }
+    .header p {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .group {
+      background: var(--panel-2);
+      border: 1px solid #3f5480;
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+    .group-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+    button {
+      background: #0d1322;
+      color: var(--text);
+      border: 1px solid #4a6294;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    button:hover {
+      border-color: #cbd5e1;
+      color: #ffffff;
+    }
+    button.active-sprite {
+      background: var(--sprite);
+      color: #290e02;
+      border-color: var(--sprite);
+    }
+    button.active-tween {
+      background: var(--tween);
+      color: #042433;
+      border-color: var(--tween);
+    }
+    button.active-spine {
+      background: var(--spine);
+      color: #ffffff;
+      border-color: var(--spine);
+    }
+    button.active-opt {
+      background: var(--emerald);
+      color: #03261a;
+      border-color: var(--emerald);
+    }
+    button.action-btn {
+      background: #172136;
+      border-color: #5b76ad;
+    }
+    .viewport-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #070b14;
+      border: 2px solid #364970;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .info-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 10px;
+      background: #0c1220;
+      border: 1px solid #263554;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.81rem;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+    .info-card b {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 0.86rem;
+    }
+    .kbd {
+      display: inline-block;
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 4px;
+      padding: 0 5px;
+      font-family: monospace;
+      font-size: 0.75rem;
+      color: #f8fafc;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="header">
+      <div>
+        <h1>🎬 게임 애니메이션 3대 기법 플랫포머 — Sprite / Tween / Spine + 동전 UI Tween</h1>
+        <p><span class="kbd">A</span><span class="kbd">D</span> / <span class="kbd">←</span><span class="kbd">→</span> 걷기 · <span class="kbd">W</span> / <span class="kbd">Space</span> 점프 · <span class="kbd">J</span> / <span class="kbd">Z</span> / 클릭 공격 · <span class="kbd">C</span> 동전 리필 · <span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> 방식 전환</p>
+      </div>
+      <div class="control-bar">
+        <div class="group" id="animModeGroup">
+          <span class="group-label">애니메이션 방식</span>
+          <button data-mode="sprite" class="active-sprite">1. Sprite (프레임)</button>
+          <button data-mode="tween">2. Tween (보간)</button>
+          <button data-mode="spine">3. Spine (뼈대/포즈)</button>
+        </div>
+
+        <div class="group">
+          <button id="btnToggleDebug" class="active-opt">뼈대/시트 시각화 ON</button>
+          <button id="btnSlowMo" class="action-btn">슬로우 모션 (0.3x)</button>
+          <button id="btnSpawnCoins" class="action-btn">동전 리필 (C)</button>
+        </div>
+
+        <div class="group">
+          <button id="btnJump" class="action-btn">점프 (Space)</button>
+          <button id="btnAttack" class="action-btn">공격 (J)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="viewport-wrap">
+      <canvas id="gameCanvas" width="1280" height="720"></canvas>
+    </div>
+
+    <div class="info-strip">
+      <div class="info-card">
+        <b id="modeTitle" style="color: #f97316;">1. Sprite 애니메이션 (프레임 시트 재생)</b>
+        <span id="modeDesc">상태 머신(대기·걷기·점프·공격)에 따라 미리 그려진 프레임 이미지를 순차 재생합니다. 우측 상단에서 현재 재생 중인 스프라이트 시트와 프레임 인덱스를 확인할 수 있습니다.</span>
+      </div>
+      <div class="info-card">
+        <b id="fsmTitle" style="color: #34d399;">현재 상태(FSM): 대기 (IDLE)</b>
+        <span id="fsmDesc">입력(이동 속도 vx, 지면 접촉 grounded, 공격 타이머 attackTimer)에 따라 대기 ↔ 걷기 ↔ 점프 ↔ 공격 상태가 실시간 전환됩니다.</span>
+      </div>
+      <div class="info-card">
+        <b id="techTitle" style="color: #fbbf24;">동전 획득 UI Tween 연출 원리</b>
+        <span id="techDesc">동전을 먹으면 시작 좌표(필드)에서 끝 좌표(상단 COIN UI)까지 베지어 곡선 위치·크기(Scale)·회전(Rotation) 트윈으로 날아가며, 도착 시 UI가 팝(Pop) 바운스됩니다.</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const VW = 1280, VH = 720;
+
+    let animMode = "sprite"; // "sprite" | "tween" | "spine"
+    let showDebug = true;
+    let slowMo = false;
+
+    const modeTitle = document.getElementById("modeTitle");
+    const modeDesc = document.getElementById("modeDesc");
+    const fsmTitle = document.getElementById("fsmTitle");
+    const fsmDesc = document.getElementById("fsmDesc");
+    const techTitle = document.getElementById("techTitle");
+    const techDesc = document.getElementById("techDesc");
+
+    const modeInfo = {
+      sprite: {
+        color: "#f97316",
+        title: "1. Sprite 애니메이션 (프레임 시트 재생)",
+        desc: "상태 머신(대기·걷기·점프·공격)에 따라 미리 그려진 프레임 이미지를 순차 재생합니다. 우측 상단에서 현재 재생 중인 스프라이트 시트와 프레임 칸을 직접 확인할 수 있습니다."
+      },
+      tween: {
+        color: "#38bdf8",
+        title: "2. Tween 애니메이션 (시작→끝 수치 보간)",
+        desc: "단 1장의 단일 캐릭터 파츠를 기준으로 시작과 끝 목표값(위치 Y, 가로/세로 크기 ScaleX·ScaleY, 회전 Rotation, 투명도 Alpha)을 Easing 곡선으로 보간합니다."
+      },
+      spine: {
+        color: "#a855f7",
+        title: "3. Spine 애니메이션 (스켈레톤 뼈대 & 포즈 보간)",
+        desc: "몸통·머리·상박·전완·검·허벅지·종아리 뼈(Bone) 계층 구조와 관절 회전 각도(Key Pose)를 보간하여 적은 리소스로도 자연스러운 관절 움직임을 구현합니다."
+      }
+    };
+
+    function setAnimMode(mode) {
+      animMode = mode;
+      document.querySelectorAll("#animModeGroup button").forEach((btn) => {
+        btn.classList.remove("active-sprite", "active-tween", "active-spine");
+        if (btn.dataset.mode === mode) {
+          btn.classList.add(`active-${mode}`);
+        }
+      });
+      const info = modeInfo[mode];
+      modeTitle.style.color = info.color;
+      modeTitle.textContent = info.title;
+      modeDesc.textContent = info.desc;
+    }
+
+    document.querySelectorAll("#animModeGroup button").forEach((btn) => {
+      btn.addEventListener("click", () => setAnimMode(btn.dataset.mode));
+    });
+
+    document.getElementById("btnToggleDebug").addEventListener("click", (e) => {
+      showDebug = !showDebug;
+      e.currentTarget.classList.toggle("active-opt", showDebug);
+      e.currentTarget.textContent = showDebug ? "뼈대/시트 시각화 ON" : "뼈대/시트 시각화 OFF";
+    });
+
+    document.getElementById("btnSlowMo").addEventListener("click", (e) => {
+      slowMo = !slowMo;
+      e.currentTarget.classList.toggle("active-opt", slowMo);
+      e.currentTarget.textContent = slowMo ? "슬로우 모션 ON (0.3x)" : "슬로우 모션 (0.3x)";
+    });
+
+    // =========================================================================
+    // 1. Sprite 방식용 오프스크린 스프라이트 시트 생성기 (4상태 x 4프레임 = 16프레임)
+    // =========================================================================
+    const spriteSheetCanvas = document.createElement("canvas");
+    const CELL_W = 120, CELL_H = 120;
+    const STATES = ["IDLE", "WALK", "JUMP", "ATTACK"];
+    spriteSheetCanvas.width = CELL_W * 4;
+    spriteSheetCanvas.height = CELL_H * 4;
+    const sCtx = spriteSheetCanvas.getContext("2d");
+
+    function buildSpriteSheet() {
+      sCtx.clearRect(0, 0, spriteSheetCanvas.width, spriteSheetCanvas.height);
+      STATES.forEach((st, row) => {
+        for (let col = 0; col < 4; col++) {
+          const cx = col * CELL_W + 60;
+          const cy = row * CELL_H + 88;
+          sCtx.save();
+          sCtx.translate(cx, cy);
+
+          let bob = 0, legL = 0, legR = 0, armAngle = 0.2, swordSwing = -0.5, bodyTilt = 0, squashY = 1;
+          if (st === "IDLE") {
+            bob = [0, -3, -5, -2][col];
+            squashY = [1, 1.03, 1.05, 1.02][col];
+            armAngle = [0.2, 0.28, 0.35, 0.25][col];
+          } else if (st === "WALK") {
+            bob = [0, -5, 0, -5][col];
+            legL = [-10, 0, 10, 0][col];
+            legR = [10, 0, -10, 0][col];
+            bodyTilt = 0.08;
+            armAngle = [-0.3, 0.1, 0.4, 0.1][col];
+          } else if (st === "JUMP") {
+            bob = [-4, -8, -6, -2][col];
+            legL = [-8, -12, -6, -2][col];
+            legR = [8, 12, 6, 2][col];
+            armAngle = [-0.8, -1.1, -0.7, -0.3][col];
+          } else if (st === "ATTACK") {
+            bodyTilt = [-0.15, 0.1, 0.24, 0.12][col];
+            swordSwing = [-1.4, -0.2, 1.25, 0.85][col];
+            armAngle = [-1.1, -0.2, 0.9, 0.5][col];
+          }
+
+          sCtx.scale(1, squashY);
+          sCtx.rotate(bodyTilt);
+
+          sCtx.fillStyle = "#1e293b";
+          sCtx.fillRect(-13 + legL, -22, 10, 22);
+          sCtx.fillRect(3 + legR, -22, 10, 22);
+
+          sCtx.fillStyle = "#f97316";
+          sCtx.strokeStyle = "#fff7ed";
+          sCtx.lineWidth = 2;
+          sCtx.beginPath();
+          sCtx.roundRect(-16, -52 + bob, 32, 32, 6);
+          sCtx.fill();
+          sCtx.stroke();
+
+          sCtx.fillStyle = "#fed7aa";
+          sCtx.beginPath();
+          sCtx.arc(0, -64 + bob, 14, 0, Math.PI * 2);
+          sCtx.fill();
+          sCtx.stroke();
+          sCtx.fillStyle = "#0f172a";
+          sCtx.fillRect(2, -68 + bob, 10, 5);
+
+          sCtx.save();
+          sCtx.translate(4, -44 + bob);
+          sCtx.rotate(armAngle);
+          sCtx.fillStyle = "#fdba74";
+          sCtx.fillRect(-4, 0, 8, 18);
+
+          sCtx.translate(0, 16);
+          sCtx.rotate(swordSwing);
+          sCtx.fillStyle = "#e2e8f0";
+          sCtx.fillRect(-2, -34, 5, 36);
+          sCtx.fillStyle = "#fbbf24";
+          sCtx.fillRect(-7, -2, 15, 4);
+
+          if (st === "ATTACK" && col === 2) {
+            sCtx.strokeStyle = "rgba(251, 191, 36, 0.85)";
+            sCtx.lineWidth = 4;
+            sCtx.beginPath();
+            sCtx.arc(0, 0, 36, -1.8, 0.3);
+            sCtx.stroke();
+          }
+          sCtx.restore();
+          sCtx.restore();
+        }
+      });
+    }
+    buildSpriteSheet();
+
+    // =========================================================================
+    // 2. 플랫포머 월드 & 상태 머신(FSM) & 동전 UI Tween 데이터
+    // =========================================================================
+    const keys = {};
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (k === "1") setAnimMode("sprite");
+      if (k === "2") setAnimMode("tween");
+      if (k === "3") setAnimMode("spine");
+      if (k === "c") spawnWorldCoins();
+      if (k === "w" || k === "arrowup" || e.code === "Space") triggerJump();
+      if (k === "j" || k === "z") triggerAttack();
+    });
+    window.addEventListener("keyup", (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    const platforms = [
+      { x: 0, y: 590, w: 1280, h: 130, label: "메인 스톤 플로어" },
+      { x: 170, y: 455, w: 250, h: 24, label: "좌측 발판" },
+      { x: 520, y: 360, w: 260, h: 24, label: "중앙 공중 발판" },
+      { x: 870, y: 455, w: 250, h: 24, label: "우측 발판" }
+    ];
+
+    const dummies = [
+      { x: 310, y: 455, hitFlash: 0, knock: 0 },
+      { x: 660, y: 360, hitFlash: 0, knock: 0 },
+      { x: 990, y: 590, hitFlash: 0, knock: 0 }
+    ];
+
+    // 동전 UI 목표 지점 및 트윈 상태
+    const coinUi = {
+      x: 468,
+      y: 22,
+      w: 225,
+      h: 92,
+      iconX: 506,
+      iconY: 68,
+      count: 0,
+      popScale: 1,
+      flashAlpha: 0,
+      floatingTexts: [] // "+1" 팝업 트윈 텍스트
+    };
+
+    let worldCoins = [];
+    let flyingCoinTweens = []; // 획득 시 UI로 날아가는 동전 Tween 리스트
+    let globalTime = 0;
+
+    function spawnWorldCoins() {
+      worldCoins = [
+        // 바닥 동전 열
+        { x: 380, y: 552, phase: 0.0, value: 1 },
+        { x: 445, y: 552, phase: 0.6, value: 1 },
+        { x: 510, y: 552, phase: 1.2, value: 1 },
+        { x: 770, y: 552, phase: 1.8, value: 1 },
+        { x: 835, y: 552, phase: 2.4, value: 1 },
+        // 좌측 발판 동전
+        { x: 215, y: 416, phase: 0.4, value: 1 },
+        { x: 265, y: 416, phase: 1.0, value: 1 },
+        // 중앙 공중 발판 동전
+        { x: 575, y: 320, phase: 0.8, value: 1 },
+        { x: 625, y: 320, phase: 1.4, value: 1 },
+        { x: 715, y: 320, phase: 2.0, value: 1 },
+        // 우측 발판 동전
+        { x: 925, y: 416, phase: 0.5, value: 1 },
+        { x: 985, y: 416, phase: 1.1, value: 1 },
+        { x: 1045, y: 416, phase: 1.7, value: 1 }
+      ];
+    }
+    spawnWorldCoins();
+
+    document.getElementById("btnSpawnCoins").addEventListener("click", spawnWorldCoins);
+
+    // Easing 함수들 (Tween 보간용)
+    function easeOutBack(t) {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function launchCoinToUiTween(startX, startY, value = 1) {
+      // 시작점(startX, startY)에서 끝점(coinUi.iconX, coinUi.iconY)으로 휘어지며 날아가는 베지어 제어점
+      const ctrlX = (startX + coinUi.iconX) * 0.5 + (startX > coinUi.iconX ? 110 : -110);
+      const ctrlY = Math.min(startY, coinUi.iconY) - 110;
+
+      flyingCoinTweens.push({
+        startX,
+        startY,
+        ctrlX,
+        ctrlY,
+        endX: coinUi.iconX,
+        endY: coinUi.iconY,
+        x: startX,
+        y: startY,
+        elapsed: 0,
+        duration: 0.58,
+        scale: 1.35,
+        rotation: 0,
+        alpha: 1,
+        trail: [],
+        value
+      });
+    }
+
+    const player = {
+      x: 260,
+      y: 590,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      grounded: true,
+      state: "IDLE", // IDLE | WALK | JUMP | ATTACK
+      stateTime: 0,
+      attackTimer: 0,
+      attackDuration: 0.36,
+      tween: {
+        scaleX: 1,
+        scaleY: 1,
+        rotation: 0,
+        alpha: 1,
+        offsetY: 0,
+        swordAngle: -0.4,
+        dashAlpha: 0
+      }
+    };
+
+    function triggerJump() {
+      if (player.grounded) {
+        player.vy = -660;
+        player.grounded = false;
+        player.tween.scaleX = 0.72;
+        player.tween.scaleY = 1.32;
+      }
+    }
+
+    function triggerAttack() {
+      if (player.attackTimer <= 0) {
+        player.attackTimer = player.attackDuration;
+        player.stateTime = 0;
+        player.tween.dashAlpha = 0.85;
+
+        dummies.forEach((d) => {
+          const dx = d.x - player.x;
+          const dy = Math.abs(d.y - player.y);
+          if (Math.sign(dx) === player.facing && Math.abs(dx) < 115 && dy < 75) {
+            d.hitFlash = 1.0;
+            d.knock = player.facing * 16;
+            // 허수아비 타격 시 보너스 동전 2개 분출 후 UI로 Tween!
+            launchCoinToUiTween(d.x - 12, d.y - 54, 1);
+            launchCoinToUiTween(d.x + 14, d.y - 62, 1);
+          }
+        });
+      }
+    }
+
+    document.getElementById("btnJump").addEventListener("click", triggerJump);
+    document.getElementById("btnAttack").addEventListener("click", triggerAttack);
+    canvas.addEventListener("click", triggerAttack);
+
+    const stateLabels = {
+      IDLE: "대기 (IDLE)",
+      WALK: "걷기 (WALK)",
+      JUMP: "점프 (JUMP)",
+      ATTACK: "공격 (ATTACK)"
+    };
+
+    // =========================================================================
+    // 3. 물리 & 상태 머신(FSM) & 동전 Tween 업데이트
+    // =========================================================================
+    function update(dt) {
+      globalTime += dt;
+
+      const moveLeft = keys["a"] || keys["arrowleft"];
+      const moveRight = keys["d"] || keys["arrowright"];
+      let dir = 0;
+      if (moveLeft) dir -= 1;
+      if (moveRight) dir += 1;
+
+      if (dir !== 0) {
+        player.facing = dir;
+        player.vx = dir * 320;
+      } else {
+        player.vx *= Math.pow(0.001, dt);
+        if (Math.abs(player.vx) < 8) player.vx = 0;
+      }
+
+      const prevY = player.y;
+      const wasGrounded = player.grounded;
+      player.vy += 1550 * dt;
+      player.x += player.vx * dt;
+      player.y += player.vy * dt;
+
+      player.x = Math.max(55, Math.min(VW - 55, player.x));
+
+      player.grounded = false;
+      for (const pf of platforms) {
+        if (
+          player.vy >= 0 &&
+          player.x >= pf.x - 16 &&
+          player.x <= pf.x + pf.w + 16 &&
+          prevY <= pf.y + 8 &&
+          player.y >= pf.y
+        ) {
+          player.y = pf.y;
+          player.vy = 0;
+          player.grounded = true;
+          break;
+        }
+      }
+
+      if (!wasGrounded && player.grounded) {
+        player.tween.scaleX = 1.32;
+        player.tween.scaleY = 0.72;
+      }
+
+      if (player.attackTimer > 0) {
+        player.attackTimer = Math.max(0, player.attackTimer - dt);
+      }
+
+      let nextState = "IDLE";
+      if (player.attackTimer > 0) {
+        nextState = "ATTACK";
+      } else if (!player.grounded) {
+        nextState = "JUMP";
+      } else if (Math.abs(player.vx) > 20) {
+        nextState = "WALK";
+      }
+
+      if (nextState !== player.state) {
+        player.state = nextState;
+        player.stateTime = 0;
+      } else {
+        player.stateTime += dt;
+      }
+
+      fsmTitle.textContent = `현재 상태(FSM): ${stateLabels[player.state]}`;
+
+      // 캐릭터 Tween 보간
+      let targetScaleX = 1, targetScaleY = 1, targetRot = 0, targetOffsetY = 0, targetAlpha = 1, targetSword = -0.4;
+      if (player.state === "IDLE") {
+        const breath = Math.sin(player.stateTime * 4.2);
+        targetScaleX = 1 - breath * 0.04;
+        targetScaleY = 1 + breath * 0.05;
+        targetOffsetY = -Math.max(0, breath) * 3;
+        targetSword = -0.35 + breath * 0.1;
+      } else if (player.state === "WALK") {
+        const stride = Math.sin(player.stateTime * 14);
+        targetRot = 0.12 + stride * 0.06;
+        targetOffsetY = -Math.abs(stride) * 7;
+        targetScaleX = 1 + Math.abs(stride) * 0.05;
+        targetScaleY = 1 - Math.abs(stride) * 0.04;
+        targetSword = -0.2 + stride * 0.35;
+      } else if (player.state === "JUMP") {
+        const airStretch = Math.min(0.24, Math.abs(player.vy) / 2800);
+        targetScaleX = 1 - airStretch * 0.7;
+        targetScaleY = 1 + airStretch;
+        targetRot = player.vy < 0 ? -0.14 : 0.16;
+        targetAlpha = 0.88;
+        targetSword = -1.1;
+      } else if (player.state === "ATTACK") {
+        const prog = 1 - player.attackTimer / player.attackDuration;
+        const swingEase = Math.sin(prog * Math.PI);
+        targetScaleX = 1 + swingEase * 0.25;
+        targetScaleY = 1 - swingEase * 0.12;
+        targetRot = -0.22 + prog * 0.55;
+        targetSword = -1.5 + prog * 3.1;
+      }
+
+      const lerpRate = Math.min(1, dt * 15);
+      player.tween.scaleX += (targetScaleX - player.tween.scaleX) * lerpRate;
+      player.tween.scaleY += (targetScaleY - player.tween.scaleY) * lerpRate;
+      player.tween.rotation += (targetRot - player.tween.rotation) * lerpRate;
+      player.tween.offsetY += (targetOffsetY - player.tween.offsetY) * lerpRate;
+      player.tween.alpha += (targetAlpha - player.tween.alpha) * lerpRate;
+      player.tween.swordAngle += (targetSword - player.tween.swordAngle) * Math.min(1, dt * 22);
+      player.tween.dashAlpha = Math.max(0, player.tween.dashAlpha - dt * 2.8);
+
+      // 필드 동전 수집 판정 -> 먹으면 UI로 날아가는 Tween 시작
+      const pCenterY = player.y - 38;
+      worldCoins = worldCoins.filter((c) => {
+        const bobY = c.y + Math.sin(globalTime * 4.5 + c.phase) * 5;
+        const dist = Math.hypot(c.x - player.x, bobY - pCenterY);
+        if (dist < 46) {
+          launchCoinToUiTween(c.x, bobY, c.value);
+          return false;
+        }
+        return true;
+      });
+
+      // 날아가는 동전 UI Tween 업데이트 (시작점 -> 베지어 곡선 -> UI 끝점)
+      flyingCoinTweens = flyingCoinTweens.filter((fc) => {
+        fc.elapsed += dt;
+        const rawT = Math.min(1, fc.elapsed / fc.duration);
+        const t = easeInOutCubic(rawT);
+        const invT = 1 - t;
+
+        // 2차 베지어 곡선 위치 보간 (Start -> Control -> End)
+        fc.x = invT * invT * fc.startX + 2 * invT * t * fc.ctrlX + t * t * fc.endX;
+        fc.y = invT * invT * fc.startY + 2 * invT * t * fc.ctrlY + t * t * fc.endY;
+
+        // 크기(Scale): 초반에 1.45배로 커졌다가 UI 아이콘 크기에 맞춰 1.0으로 수렴
+        fc.scale = 1.0 + Math.sin(rawT * Math.PI) * 0.55;
+        // 회전(Rotation): 날아가는 동안 2바퀴 회전
+        fc.rotation = rawT * Math.PI * 4;
+        // 투명도(Alpha): 도착 직전 살짝 페이드
+        fc.alpha = rawT > 0.9 ? 1 - (rawT - 0.9) * 3 : 1;
+
+        fc.trail.push({ x: fc.x, y: fc.y });
+        if (fc.trail.length > 8) fc.trail.shift();
+
+        // 목표 UI에 도착 완료!
+        if (rawT >= 1) {
+          coinUi.count += fc.value;
+          coinUi.popScale = 1.38; // UI 아이콘 & 패널 팝(Pop) 바운스 트리거
+          coinUi.flashAlpha = 0.85;
+          coinUi.floatingTexts.push({
+            x: coinUi.x + 150,
+            y: coinUi.y + 42,
+            elapsed: 0,
+            duration: 0.65,
+            text: `+${fc.value}`
+          });
+          return false;
+        }
+        return true;
+      });
+
+      // 동전 UI 도착 팝(Pop) 스케일 & 플래시 복구 트윈
+      coinUi.popScale += (1 - coinUi.popScale) * Math.min(1, dt * 14);
+      coinUi.flashAlpha = Math.max(0, coinUi.flashAlpha - dt * 2.6);
+
+      // "+1" 팝업 텍스트 위치·투명도 트윈
+      coinUi.floatingTexts = coinUi.floatingTexts.filter((ft) => {
+        ft.elapsed += dt;
+        return ft.elapsed < ft.duration;
+      });
+
+      dummies.forEach((d) => {
+        d.hitFlash = Math.max(0, d.hitFlash - dt * 3.5);
+        d.knock *= Math.pow(0.002, dt);
+      });
+    }
+
+    // =========================================================================
+    // 4. 3가지 애니메이션 렌더링 구현부
+    // =========================================================================
+    function drawSpriteCharacter() {
+      const row = STATES.indexOf(player.state);
+      let col = 0;
+      if (player.state === "ATTACK") {
+        const prog = 1 - player.attackTimer / player.attackDuration;
+        col = Math.min(3, Math.floor(prog * 4));
+      } else if (player.state === "JUMP") {
+        col = player.vy < -180 ? 1 : player.vy < 180 ? 2 : 3;
+      } else if (player.state === "WALK") {
+        col = Math.floor(player.stateTime * 11) % 4;
+      } else {
+        col = Math.floor(player.stateTime * 5) % 4;
+      }
+
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.scale(player.facing * 1.35, 1.35);
+      ctx.drawImage(
+        spriteSheetCanvas,
+        col * CELL_W,
+        row * CELL_H,
+        CELL_W,
+        CELL_H,
+        -60,
+        -88,
+        CELL_W,
+        CELL_H
+      );
+      ctx.restore();
+
+      return { row, col };
+    }
+
+    function drawTweenCharacter() {
+      const tw = player.tween;
+
+      if (tw.dashAlpha > 0.05 || !player.grounded) {
+        ctx.save();
+        ctx.translate(player.x - player.facing * 24, player.y + tw.offsetY + 6);
+        ctx.scale(player.facing * tw.scaleX * 0.94, tw.scaleY * 0.94);
+        ctx.globalAlpha = Math.max(0.22, tw.dashAlpha * 0.45);
+        drawSingleTweenRig("#38bdf8", -0.6);
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.translate(player.x, player.y + tw.offsetY);
+      ctx.scale(player.facing * tw.scaleX, tw.scaleY);
+      ctx.rotate(tw.rotation);
+      ctx.globalAlpha = tw.alpha;
+      drawSingleTweenRig("#38bdf8", tw.swordAngle);
+      ctx.restore();
+    }
+
+    function drawSingleTweenRig(mainColor, swordAng) {
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-15, -24, 11, 24);
+      ctx.fillRect(4, -24, 11, 24);
+
+      ctx.fillStyle = mainColor;
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-20, -64, 40, 42, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(0, -80, 17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#0284c7";
+      ctx.fillRect(3, -85, 12, 6);
+
+      ctx.save();
+      ctx.translate(14, -46);
+      ctx.rotate(swordAng);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(-3, -46, 6, 48);
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillRect(-9, -4, 18, 5);
+      ctx.restore();
+    }
+
+    function drawSpineCharacter() {
+      const t = player.stateTime;
+      let pelvisY = -34, spineRot = 0, headRot = 0;
+      let thighL = 0, shinL = 0, thighR = 0, shinR = 0;
+      let upperArm = 0.25, foreArm = -0.35, wrist = -0.2;
+
+      if (player.state === "IDLE") {
+        const b = Math.sin(t * 4.2);
+        pelvisY = -34 - b * 2.5;
+        spineRot = b * 0.04;
+        headRot = -b * 0.05;
+        upperArm = 0.25 + b * 0.08;
+        foreArm = -0.35 - b * 0.08;
+      } else if (player.state === "WALK") {
+        const w = t * 12;
+        const s = Math.sin(w);
+        const c = Math.cos(w);
+        pelvisY = -34 - Math.abs(s) * 4;
+        spineRot = 0.1 + s * 0.06;
+        headRot = -0.08;
+        thighL = s * 0.68;
+        shinL = Math.max(0, -c) * 0.85;
+        thighR = -s * 0.68;
+        shinR = Math.max(0, c) * 0.85;
+        upperArm = -s * 0.55;
+        foreArm = -0.45 - Math.max(0, s) * 0.3;
+      } else if (player.state === "JUMP") {
+        const rising = player.vy < 0;
+        pelvisY = -36;
+        spineRot = rising ? -0.15 : 0.18;
+        headRot = rising ? 0.12 : -0.14;
+        thighL = rising ? -0.65 : -0.25;
+        shinL = rising ? 1.1 : 0.45;
+        thighR = rising ? 0.45 : 0.2;
+        shinR = rising ? 0.6 : 0.35;
+        upperArm = rising ? -1.15 : -0.55;
+        foreArm = -0.5;
+      } else if (player.state === "ATTACK") {
+        const prog = 1 - player.attackTimer / player.attackDuration;
+        if (prog < 0.3) {
+          const k = prog / 0.3;
+          spineRot = -0.28 * k;
+          upperArm = -1.65 * k;
+          foreArm = -0.9 * k;
+          wrist = -0.5 * k;
+        } else {
+          const k = (prog - 0.3) / 0.7;
+          const ease = 1 - Math.pow(1 - k, 3);
+          spineRot = -0.28 + ease * 0.62;
+          upperArm = -1.65 + ease * 2.55;
+          foreArm = -0.9 + ease * 1.1;
+          wrist = -0.5 + ease * 0.9;
+        }
+        thighL = -0.25;
+        thighR = 0.32;
+      }
+
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.scale(player.facing, 1);
+      ctx.translate(0, pelvisY);
+
+      drawLimb(4, 2, thighR, 18, shinR, 18, "#581c87", "#7e22ce");
+
+      ctx.save();
+      ctx.rotate(spineRot);
+      ctx.fillStyle = "#a855f7";
+      ctx.strokeStyle = "#f3e8ff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-14, -34, 28, 36, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(0, -38);
+      ctx.rotate(headRot);
+      ctx.fillStyle = "#f3e8ff";
+      ctx.beginPath();
+      ctx.arc(0, -13, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#581c87";
+      ctx.fillRect(3, -17, 10, 5);
+      if (showDebug) drawBoneGizmo(0, 0, -24, "#fbbf24");
+      ctx.restore();
+
+      drawLimb(-4, 2, thighL, 18, shinL, 18, "#7e22ce", "#a855f7");
+
+      ctx.save();
+      ctx.translate(2, -26);
+      ctx.rotate(upperArm);
+      ctx.fillStyle = "#c084fc";
+      ctx.fillRect(-4, 0, 8, 18);
+      if (showDebug) drawBoneGizmo(0, 0, 18, "#34d399");
+
+      ctx.translate(0, 18);
+      ctx.rotate(foreArm);
+      ctx.fillStyle = "#e9d5ff";
+      ctx.fillRect(-3.5, 0, 7, 16);
+      if (showDebug) drawBoneGizmo(0, 0, 16, "#34d399");
+
+      ctx.translate(0, 16);
+      ctx.rotate(wrist);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(-2.5, -42, 5, 44);
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillRect(-8, -3, 16, 4);
+      if (showDebug) drawBoneGizmo(0, 0, -38, "#38bdf8");
+      ctx.restore();
+
+      if (showDebug) drawBoneGizmo(0, 0, -34, "#fb7185");
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawLimb(ox, oy, ang1, len1, ang2, len2, col1, col2) {
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.rotate(ang1);
+      ctx.fillStyle = col1;
+      ctx.fillRect(-4.5, 0, 9, len1);
+      if (showDebug) drawBoneGizmo(0, 0, len1, "#38bdf8");
+
+      ctx.translate(0, len1);
+      ctx.rotate(ang2);
+      ctx.fillStyle = col2;
+      ctx.fillRect(-4, 0, 8, len2);
+      if (showDebug) drawBoneGizmo(0, 0, len2, "#38bdf8");
+      ctx.restore();
+    }
+
+    function drawBoneGizmo(x, y, len, color) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y + len);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 5. 동전 & 동전 UI Tween & 메인 화면 렌더링
+    // =========================================================================
+    function drawCoinGraphic(x, y, scaleX, scaleY, rotation, alpha = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rotation);
+      ctx.scale(scaleX, scaleY);
+      ctx.globalAlpha = alpha;
+
+      // 외곽 황금 링
+      ctx.fillStyle = "#fbbf24";
+      ctx.strokeStyle = "#fef3c7";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 내부 음각 링
+      ctx.strokeStyle = "#d97706";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 중앙 슬롯 무늬
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(-2, -6, 4, 12);
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, VW, VH);
+
+      const bg = ctx.createLinearGradient(0, 0, 0, VH);
+      bg.addColorStop(0, "#0b1326");
+      bg.addColorStop(1, "#16223d");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, VW, VH);
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < VW; x += 64) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, VH); ctx.stroke();
+      }
+      for (let y = 0; y < VH; y += 64) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(VW, y); ctx.stroke();
+      }
+
+      // 플랫포머 지형
+      platforms.forEach((pf) => {
+        ctx.fillStyle = "#1e293b";
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(pf.x, pf.y, pf.w, pf.h, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#34d399";
+        ctx.fillRect(pf.x + 4, pf.y, pf.w - 8, 5);
+      });
+
+      // 타격 테스트용 허수아비
+      dummies.forEach((d) => {
+        ctx.save();
+        ctx.translate(d.x + d.knock, d.y);
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(-4, -56, 8, 56);
+        ctx.fillStyle = d.hitFlash > 0 ? "#fda4af" : "#fbbf24";
+        ctx.strokeStyle = "#fef3c7";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-16, -62, 32, 36, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 필드에 배치된 회전 동전 렌더링
+      worldCoins.forEach((c) => {
+        const bobY = c.y + Math.sin(globalTime * 4.5 + c.phase) * 5;
+        const spinScaleX = Math.max(0.28, Math.abs(Math.cos(globalTime * 4 + c.phase)));
+        // 그림자
+        ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y + 24, 10 * spinScaleX + 3, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        drawCoinGraphic(c.x, bobY, spinScaleX, 1, 0, 1);
+      });
+
+      // 캐릭터 바닥 그림자
+      ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+      ctx.beginPath();
+      ctx.ellipse(player.x, player.y + 2, 26, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 선택된 애니메이션 방식으로 플레이어 렌더링
+      let spriteInfo = null;
+      if (animMode === "sprite") {
+        spriteInfo = drawSpriteCharacter();
+      } else if (animMode === "tween") {
+        drawTweenCharacter();
+      } else if (animMode === "spine") {
+        drawSpineCharacter();
+      }
+
+      // 좌측 상단 상태 머신(FSM) 표시기
+      drawFsmHud();
+
+      // 상단 동전 카운터 UI 패널 (목표 지점)
+      drawCoinUiPanel();
+
+      // 획득 후 UI로 날아가는 동전 Tween 연출 (최상단 레이어)
+      flyingCoinTweens.forEach((fc) => {
+        // 베지어 궤적 시각화 가이드 점선 (디버그 ON 시)
+        if (showDebug) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(251, 191, 36, 0.35)";
+          ctx.setLineDash([5, 5]);
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(fc.startX, fc.startY);
+          ctx.quadraticCurveTo(fc.ctrlX, fc.ctrlY, fc.endX, fc.endY);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 황금 잔상 트레일
+        fc.trail.forEach((pt, idx) => {
+          const ratio = (idx + 1) / fc.trail.length;
+          ctx.fillStyle = `rgba(251, 191, 36, ${(ratio * 0.32).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 10 * ratio, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        drawCoinGraphic(fc.x, fc.y, fc.scale, fc.scale, fc.rotation, fc.alpha);
+      });
+
+      // 우측 상단 실시간 기법별 원리 시각화 패널
+      if (showDebug) {
+        drawInspectorPanel(spriteInfo);
+      }
+    }
+
+    function drawCoinUiPanel() {
+      ctx.save();
+      // 도착 시 패널 전체에 살짝 스케일 팝(Pop) 적용
+      const centerX = coinUi.x + coinUi.w * 0.5;
+      const centerY = coinUi.y + coinUi.h * 0.5;
+      ctx.translate(centerX, centerY);
+      const panelScale = 1 + (coinUi.popScale - 1) * 0.22;
+      ctx.scale(panelScale, panelScale);
+      ctx.translate(-centerX, -centerY);
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.strokeStyle = coinUi.flashAlpha > 0.1 ? "#fbbf24" : "#475569";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(coinUi.x, coinUi.y, coinUi.w, coinUi.h, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      if (coinUi.flashAlpha > 0.02) {
+        ctx.fillStyle = `rgba(251, 191, 36, ${(coinUi.flashAlpha * 0.25).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.roundRect(coinUi.x, coinUi.y, coinUi.w, coinUi.h, 12);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 11px monospace";
+      ctx.fillText("COIN UI (TWEEN TARGET)", coinUi.x + 16, coinUi.y + 21);
+
+      // UI 내부 동전 아이콘 (도착 시 popScale로 크게 튕김)
+      drawCoinGraphic(coinUi.iconX, coinUi.iconY, coinUi.popScale, coinUi.popScale, 0, 1);
+
+      // 동전 숫자 표시
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "bold 28px monospace";
+      ctx.fillText(`× ${String(coinUi.count).padStart(2, "0")}`, coinUi.x + 76, coinUi.y + 77);
+
+      ctx.restore();
+
+      // "+1" 상승 + 페이드아웃 Tween 텍스트
+      coinUi.floatingTexts.forEach((ft) => {
+        const t = ft.elapsed / ft.duration;
+        const yOff = -t * 34;
+        const alpha = 1 - t;
+        ctx.save();
+        ctx.fillStyle = `rgba(253, 224, 71, ${alpha.toFixed(2)})`;
+        ctx.font = "bold 18px monospace";
+        ctx.fillText(ft.text, ft.x, ft.y + yOff);
+        ctx.restore();
+      });
+    }
+
+    function drawFsmHud() {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(22, 22, 420, 92, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 12px monospace";
+      ctx.fillText("ANIMATION STATE MACHINE (FSM)", 38, 43);
+
+      STATES.forEach((st, idx) => {
+        const bx = 38 + idx * 98;
+        const by = 54;
+        const active = player.state === st;
+        ctx.fillStyle = active ? "#34d399" : "#1e293b";
+        ctx.beginPath();
+        ctx.roundRect(bx, by, 88, 38, 6);
+        ctx.fill();
+
+        ctx.fillStyle = active ? "#022c22" : "#94a3b8";
+        ctx.font = "bold 12px sans-serif";
+        ctx.fillText(st, bx + 14, by + 23);
+      });
+    }
+
+    function drawInspectorPanel(spriteInfo) {
+      const px = 850, py = 22, pw = 408, ph = 248;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.strokeStyle = modeInfo[animMode].color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(px, py, pw, ph, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = modeInfo[animMode].color;
+      ctx.font = "bold 13px sans-serif";
+
+      if (animMode === "sprite" && spriteInfo) {
+        ctx.fillText("SPRITE SHEET (4상태 × 4프레임 = 총 16장 이미지)", px + 16, py + 26);
+        const sx = px + 95, sy = py + 38, sw = 240, sh = 195;
+        ctx.fillStyle = "#090d16";
+        ctx.fillRect(sx, sy, sw, sh);
+        ctx.drawImage(spriteSheetCanvas, sx, sy, sw, sh);
+
+        const cw = sw / 4, ch = sh / 4;
+        STATES.forEach((st, r) => {
+          ctx.fillStyle = r === spriteInfo.row ? "#f97316" : "#94a3b8";
+          ctx.font = "bold 11px monospace";
+          ctx.fillText(st, px + 18, sy + r * ch + 30);
+        });
+
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(sx + spriteInfo.col * cw, sy + spriteInfo.row * ch, cw, ch);
+      } else if (animMode === "tween") {
+        const tw = player.tween;
+        ctx.fillText("TWEEN INTERPOLATION (단일 이미지 실시간 변형 수치)", px + 16, py + 26);
+        const bars = [
+          { label: "Scale X (가로 크기)", val: tw.scaleX.toFixed(2), ratio: (tw.scaleX - 0.5) / 1.0, col: "#38bdf8" },
+          { label: "Scale Y (세로 크기)", val: tw.scaleY.toFixed(2), ratio: (tw.scaleY - 0.5) / 1.0, col: "#34d399" },
+          { label: "Rotation (회전 각도)", val: `${Math.round(tw.rotation * 57.3)}°`, ratio: (tw.rotation + 0.5) / 1.0, col: "#fbbf24" },
+          { label: "Alpha (투명도)", val: tw.alpha.toFixed(2), ratio: tw.alpha, col: "#f472b6" },
+          { label: "Offset Y (위치 보간)", val: `${Math.round(tw.offsetY)}px`, ratio: Math.min(1, Math.abs(tw.offsetY) / 12), col: "#a855f7" }
+        ];
+        bars.forEach((b, i) => {
+          const by = py + 54 + i * 37;
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "12px monospace";
+          ctx.fillText(`${b.label}: ${b.val}`, px + 18, by);
+          ctx.fillStyle = "#1e293b";
+          ctx.fillRect(px + 235, by - 11, 150, 12);
+          ctx.fillStyle = b.col;
+          ctx.fillRect(px + 235, by - 11, 150 * Math.max(0.05, Math.min(1, b.ratio)), 12);
+        });
+      } else if (animMode === "spine") {
+        ctx.fillText("SPINE SKELETON HIERARCHY (뼈대 계층 & 관절 각도)", px + 16, py + 26);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "12px monospace";
+        const lines = [
+          "Root (캐릭터 기준점)",
+          " └─ Pelvis (골반 상하 바운스)",
+          "     ├─ Spine (척추 기울기)",
+          "     │   ├─ Head Bone (머리 관절)",
+          "     │   └─ UpperArm ─▶ ForeArm ─▶ Sword",
+          "     └─ Thigh L/R (허벅지) ─▶ Shin L/R (종아리)",
+          "",
+          "※ 이미지 1세트로 관절 각도만 보간하여 부드럽게 재생"
+        ];
+        lines.forEach((ln, i) => {
+          ctx.fillStyle = i === 7 ? "#34d399" : "#cbd5e1";
+          ctx.fillText(ln, px + 18, py + 56 + i * 23);
+        });
+      }
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const rawDt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const dt = slowMo ? rawDt * 0.3 : rawDt;
+
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

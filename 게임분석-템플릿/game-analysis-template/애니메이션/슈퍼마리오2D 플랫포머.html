@@ -1,0 +1,1984 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>나뭇잎 너구리 2D 플랫포머 (Tween + Game Juice)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0b1120;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      padding: 16px;
+    }
+    .header {
+      width: 960px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .title-group h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+    .title-group p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: #94a3b8;
+    }
+    .controls-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .key-badge {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 5px 9px;
+      color: #e2e8f0;
+    }
+    .key-badge strong {
+      color: #38bdf8;
+    }
+    .game-frame {
+      position: relative;
+      width: 960px;
+      max-width: 100%;
+      aspect-ratio: 960 / 540;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #334155;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      background: #38bdf8;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 12px;
+    }
+    .hud-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 215px;
+    }
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      gap: 10px;
+    }
+    .bar-track {
+      width: 100%;
+      height: 10px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+    .bar-fill-dash {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #fde047);
+      transition: width 0.05s linear;
+    }
+    .bar-fill-dash.ready {
+      background: linear-gradient(90deg, #38bdf8, #34d399);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+    }
+    .bar-fill-fly {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #a78bfa);
+    }
+    .state-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+    }
+    .combo-pill {
+      display: none;
+      align-self: flex-end;
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.45);
+      transform-origin: center;
+    }
+    .combo-pill.active {
+      display: inline-block;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.76);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 14px;
+    }
+    .overlay.hidden {
+      display: none;
+    }
+    .overlay h2 {
+      margin: 0;
+      font-size: 28px;
+    }
+    .overlay p {
+      margin: 0;
+      max-width: 540px;
+      color: #cbd5e1;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    button.btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+      color: #06121e;
+      font-weight: 800;
+      font-size: 15px;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 24px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.35);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    button.btn-primary:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.06);
+    }
+    .footer-note {
+      width: 960px;
+      max-width: 100%;
+      margin-top: 10px;
+      font-size: 12px;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title-group">
+      <h1>🦝 나뭇잎 너구리 2D 플랫포머 (Tween + Game Juice)</h1>
+      <p>FSM · Tween 이징 · 히트스톱 · 스크린 쉐이크 · 코요테 타임 · 점프 버퍼 · 잔상 · WebAudio 합성 사운드</p>
+    </div>
+    <div class="controls-bar">
+      <div class="key-badge"><strong>← → / A D</strong> 이동</div>
+      <div class="key-badge"><strong>Shift / X</strong> 대쉬</div>
+      <div class="key-badge"><strong>Space / Z / ↑ / W</strong> 점프 &amp; 비행/활공</div>
+      <div class="key-badge"><strong>J / C / Enter</strong> 꼬리 공격</div>
+      <div class="key-badge"><strong>R</strong> 재시작</div>
+    </div>
+  </div>
+
+  <div class="game-frame">
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+    <div class="hud-top">
+      <div class="hud-panel">
+        <div class="hud-row">
+          <span>체력(HP)</span>
+          <span id="hudHp">♥♥♥</span>
+        </div>
+        <div class="hud-row">
+          <span>대쉬 게이지</span>
+          <span id="hudDashText">0%</span>
+        </div>
+        <div class="bar-track">
+          <div id="hudDashBar" class="bar-fill-dash"></div>
+        </div>
+        <div class="hud-row" id="hudFlyRow" style="display:none;">
+          <span>비행 잔여</span>
+          <span id="hudFlyText">100%</span>
+        </div>
+        <div class="bar-track" id="hudFlyTrack" style="display:none;">
+          <div id="hudFlyBar" class="bar-fill-fly"></div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">
+        <div class="hud-panel" style="min-width: 190px;">
+          <div class="hud-row">
+            <span>현재 상태</span>
+            <span id="hudState" class="state-tag">Idle (대기)</span>
+          </div>
+          <div class="hud-row">
+            <span>코인 / 점수</span>
+            <span id="hudScore">0 / 0</span>
+          </div>
+          <div class="hud-row">
+            <span>진행도</span>
+            <span id="hudProgress">0%</span>
+          </div>
+        </div>
+        <div id="comboPill" class="combo-pill">🔥 2 COMBO!</div>
+      </div>
+    </div>
+
+    <div id="overlay" class="overlay">
+      <h2 id="overlayTitle">나뭇잎 너구리 모험 시작</h2>
+      <p id="overlayDesc">
+        <strong>Shift(또는 X)</strong>로 대쉬 게이지를 100% 채운 뒤 점프하면 <strong>비행</strong>이 발동합니다!<br />
+        히트스톱·스크린 쉐이크·코요테 타임·점프 버퍼·잔상·합성 사운드 주스가 적용되어 있습니다.
+      </p>
+      <button id="startBtn" class="btn-primary">게임 시작</button>
+    </div>
+  </div>
+
+  <div class="footer-note">
+    <span>주스 요소: 히트스톱(Hitstop), 카메라 쉐이크, 코요테 타임(0.11s), 점프 버퍼(0.12s), 대쉬/비행 잔상, 콤보 배율, WebAudio 효과음</span>
+    <span>단일 HTML 파일 · 외부 에셋 없음</span>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      // HUD 요소
+      const hudHp = document.getElementById("hudHp");
+      const hudDashText = document.getElementById("hudDashText");
+      const hudDashBar = document.getElementById("hudDashBar");
+      const hudFlyRow = document.getElementById("hudFlyRow");
+      const hudFlyTrack = document.getElementById("hudFlyTrack");
+      const hudFlyBar = document.getElementById("hudFlyBar");
+      const hudFlyText = document.getElementById("hudFlyText");
+      const hudState = document.getElementById("hudState");
+      const hudScore = document.getElementById("hudScore");
+      const hudProgress = document.getElementById("hudProgress");
+      const comboPill = document.getElementById("comboPill");
+
+      const overlay = document.getElementById("overlay");
+      const overlayTitle = document.getElementById("overlayTitle");
+      const overlayDesc = document.getElementById("overlayDesc");
+      const startBtn = document.getElementById("startBtn");
+
+      const WORLD_WIDTH = 3400;
+      const VIEW_WIDTH = canvas.width;
+      const VIEW_HEIGHT = canvas.height;
+      const GRAVITY = 1750;
+      const FALL_GRAVITY = 2150;
+      const GLIDE_MAX_FALL_SPEED = 145;
+
+      // 게임 주스 상수
+      const COYOTE_TIME_MAX = 0.11;
+      const JUMP_BUFFER_MAX = 0.12;
+      const COMBO_WINDOW = 2.6;
+
+      // ==========================================
+      // WebAudio 합성 사운드 주스 (외부 파일 불필요)
+      // ==========================================
+      class SoundJuice {
+        constructor() {
+          this.ctx = null;
+          this.coinStep = 0;
+          this.coinResetTimer = 0;
+        }
+
+        ensureCtx() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+
+        update(dt) {
+          if (this.coinResetTimer > 0) {
+            this.coinResetTimer -= dt;
+            if (this.coinResetTimer <= 0) this.coinStep = 0;
+          }
+        }
+
+        playTone(freqStart, freqEnd, duration, type = "triangle", gainPeak = 0.12, delay = 0) {
+          const actx = this.ensureCtx();
+          if (!actx) return;
+          const now = actx.currentTime + delay;
+          const osc = actx.createOscillator();
+          const gain = actx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freqStart, now);
+          if (freqEnd !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+          }
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(actx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        }
+
+        playJump(isFly = false) {
+          if (isFly) {
+            this.playTone(340, 780, 0.22, "sine", 0.14);
+            this.playTone(520, 980, 0.18, "triangle", 0.08, 0.05);
+          } else {
+            this.playTone(240, 560, 0.14, "square", 0.07);
+          }
+        }
+
+        playFlap() {
+          this.playTone(290, 470, 0.09, "triangle", 0.08);
+        }
+
+        playAttack() {
+          this.playTone(420, 130, 0.13, "sawtooth", 0.09);
+        }
+
+        playHitEnemy(combo = 1) {
+          const pitchBoost = 1 + Math.min(8, combo - 1) * 0.07;
+          this.playTone(170 * pitchBoost, 65 * pitchBoost, 0.14, "square", 0.13);
+          this.playTone(520 * pitchBoost, 860 * pitchBoost, 0.12, "triangle", 0.1, 0.03);
+        }
+
+        playCoin() {
+          const semitones = [0, 2, 4, 7, 9, 12, 14, 16];
+          const semi = semitones[this.coinStep % semitones.length];
+          const freq = 660 * Math.pow(2, semi / 12);
+          this.coinStep += 1;
+          this.coinResetTimer = 1.1;
+          this.playTone(freq, freq * 1.15, 0.12, "sine", 0.11);
+        }
+
+        playHurt() {
+          this.playTone(230, 75, 0.24, "sawtooth", 0.15);
+        }
+
+        playDead() {
+          this.playTone(360, 280, 0.14, "triangle", 0.12, 0);
+          this.playTone(280, 190, 0.14, "triangle", 0.12, 0.14);
+          this.playTone(190, 70, 0.35, "sawtooth", 0.14, 0.28);
+        }
+
+        playWin() {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, idx) => {
+            this.playTone(n, n * 1.02, 0.18, "triangle", 0.12, idx * 0.11);
+          });
+        }
+      }
+
+      const sound = new SoundJuice();
+
+      // ==========================================
+      // 경량 Tween 엔진 & 이징(Easing) 함수
+      // ==========================================
+      const Ease = {
+        linear: (t) => t,
+        easeOutQuad: (t) => 1 - (1 - t) * (1 - t),
+        easeInQuad: (t) => t * t,
+        easeInOutQuad: (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2),
+        easeOutCubic: (t) => 1 - Math.pow(1 - t, 3),
+        easeOutBack: (t) => {
+          const c1 = 1.70158;
+          const c3 = c1 + 1;
+          return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+        },
+        easeOutElastic: (t) => {
+          if (t === 0 || t === 1) return t;
+          const c4 = (2 * Math.PI) / 3;
+          return Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * c4) + 1;
+        }
+      };
+
+      class TweenManager {
+        constructor() {
+          this.tweens = [];
+        }
+
+        to(target, props, duration = 0.25, options = {}) {
+          const {
+            ease = Ease.easeOutQuad,
+            yoyo = false,
+            repeat = 0,
+            delay = 0,
+            tag = null,
+            onUpdate = null,
+            onComplete = null
+          } = options;
+
+          if (tag) {
+            this.killByTag(tag, false);
+          }
+
+          const entries = Object.keys(props).map((key) => ({
+            key,
+            startVal: typeof target[key] === "number" ? target[key] : 0,
+            endVal: props[key]
+          }));
+
+          const tween = {
+            target,
+            entries,
+            duration: Math.max(0.0001, duration),
+            delay,
+            elapsed: 0,
+            ease,
+            yoyo,
+            repeat,
+            completedRepeats: 0,
+            reverse: false,
+            tag,
+            onUpdate,
+            onComplete,
+            finished: false
+          };
+
+          this.tweens.push(tween);
+          return tween;
+        }
+
+        killByTag(tag, snapToEnd = false) {
+          for (let i = this.tweens.length - 1; i >= 0; i--) {
+            const tw = this.tweens[i];
+            if (tw.tag === tag) {
+              if (snapToEnd) {
+                for (const e of tw.entries) {
+                  tw.target[e.key] = e.endVal;
+                }
+              }
+              this.tweens.splice(i, 1);
+            }
+          }
+        }
+
+        clear() {
+          this.tweens.length = 0;
+        }
+
+        update(dt) {
+          for (let i = this.tweens.length - 1; i >= 0; i--) {
+            const tw = this.tweens[i];
+            if (tw.finished) {
+              this.tweens.splice(i, 1);
+              continue;
+            }
+
+            if (tw.delay > 0) {
+              tw.delay -= dt;
+              continue;
+            }
+
+            tw.elapsed += dt;
+            let rawT = Math.min(1, tw.elapsed / tw.duration);
+            const easedT = tw.ease(tw.reverse ? 1 - rawT : rawT);
+
+            for (const e of tw.entries) {
+              tw.target[e.key] = e.startVal + (e.endVal - e.startVal) * easedT;
+            }
+
+            if (tw.onUpdate) {
+              tw.onUpdate(easedT, rawT);
+            }
+
+            if (rawT >= 1) {
+              if (tw.yoyo) {
+                if (!tw.reverse && (tw.repeat === Infinity || tw.completedRepeats < tw.repeat)) {
+                  tw.reverse = true;
+                  tw.elapsed = 0;
+                } else if (tw.reverse && (tw.repeat === Infinity || tw.completedRepeats < tw.repeat)) {
+                  tw.reverse = false;
+                  tw.elapsed = 0;
+                  tw.completedRepeats += 1;
+                } else {
+                  tw.finished = true;
+                  if (tw.onComplete) tw.onComplete();
+                  this.tweens.splice(i, 1);
+                }
+              } else if (tw.repeat === Infinity || tw.completedRepeats < tw.repeat) {
+                tw.completedRepeats += 1;
+                tw.elapsed = 0;
+              } else {
+                tw.finished = true;
+                if (tw.onComplete) tw.onComplete();
+                this.tweens.splice(i, 1);
+              }
+            }
+          }
+        }
+      }
+
+      const tweenMgr = new TweenManager();
+
+      // ==========================================
+      // 카메라 쉐이크 & 히트스톱 주스 상태
+      // ==========================================
+      let hitstopTimer = 0;
+      let shakeIntensity = 0;
+      let shakeX = 0;
+      let shakeY = 0;
+      let flashAlpha = 0;
+      let flashColor = "#ffffff";
+
+      function triggerHitstop(duration) {
+        hitstopTimer = Math.max(hitstopTimer, duration);
+      }
+
+      function triggerShake(intensity) {
+        shakeIntensity = Math.max(shakeIntensity, intensity);
+      }
+
+      function triggerFlash(color, alpha) {
+        flashColor = color;
+        flashAlpha = Math.max(flashAlpha, alpha);
+      }
+
+      function updateJuiceEffects(dt) {
+        if (shakeIntensity > 0.2) {
+          shakeX = (Math.random() * 2 - 1) * shakeIntensity;
+          shakeY = (Math.random() * 2 - 1) * shakeIntensity;
+          shakeIntensity *= Math.pow(0.0015, dt);
+        } else {
+          shakeIntensity = 0;
+          shakeX = 0;
+          shakeY = 0;
+        }
+
+        if (flashAlpha > 0) {
+          flashAlpha = Math.max(0, flashAlpha - dt * 2.8);
+        }
+      }
+
+      // 입력 상태
+      const keysDown = new Set();
+      const keysPressed = new Set();
+
+      function setKeyState(code, isDown) {
+        if (isDown) {
+          if (!keysDown.has(code)) {
+            keysPressed.add(code);
+          }
+          keysDown.add(code);
+        } else {
+          keysDown.delete(code);
+        }
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+          e.preventDefault();
+        }
+        if (e.code === "KeyR" && gameMode !== "title") {
+          resetGame(true);
+          return;
+        }
+        setKeyState(e.code, true);
+      });
+
+      window.addEventListener("keyup", (e) => {
+        setKeyState(e.code, false);
+      });
+
+      function consumeInput() {
+        const moveLeft = keysDown.has("ArrowLeft") || keysDown.has("KeyA");
+        const moveRight = keysDown.has("ArrowRight") || keysDown.has("KeyD");
+        const moveX = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+
+        const dashHeld = keysDown.has("ShiftLeft") || keysDown.has("ShiftRight") || keysDown.has("KeyX");
+
+        const jumpPressed =
+          keysPressed.has("Space") ||
+          keysPressed.has("KeyZ") ||
+          keysPressed.has("ArrowUp") ||
+          keysPressed.has("KeyW");
+
+        const jumpHeld =
+          keysDown.has("Space") ||
+          keysDown.has("KeyZ") ||
+          keysDown.has("ArrowUp") ||
+          keysDown.has("KeyW");
+
+        const attackPressed =
+          keysPressed.has("KeyJ") ||
+          keysPressed.has("KeyC") ||
+          keysPressed.has("Enter");
+
+        keysPressed.clear();
+
+        return { moveX, dashHeld, jumpPressed, jumpHeld, attackPressed };
+      }
+
+      // 레벨 데이터 생성
+      function createLevel() {
+        const platforms = [
+          { x: 0, y: 470, w: 920, h: 70, kind: "ground", bounceY: 0 },
+          { x: 1030, y: 470, w: 720, h: 70, kind: "ground", bounceY: 0 },
+          { x: 1870, y: 470, w: 680, h: 70, kind: "ground", bounceY: 0 },
+          { x: 2670, y: 470, w: 730, h: 70, kind: "ground", bounceY: 0 },
+
+          { x: 340, y: 370, w: 120, h: 28, kind: "brick", bounceY: 0 },
+          { x: 520, y: 310, w: 150, h: 28, kind: "platform", bounceY: 0 },
+          { x: 760, y: 250, w: 120, h: 28, kind: "platform", bounceY: 0 },
+
+          { x: 1120, y: 380, w: 140, h: 28, kind: "brick", bounceY: 0 },
+          { x: 1340, y: 315, w: 160, h: 28, kind: "platform", bounceY: 0 },
+          { x: 1560, y: 245, w: 140, h: 28, kind: "platform", bounceY: 0 },
+
+          { x: 1960, y: 365, w: 150, h: 28, kind: "brick", bounceY: 0 },
+          { x: 2180, y: 270, w: 160, h: 28, kind: "platform", bounceY: 0 },
+          { x: 2400, y: 185, w: 150, h: 28, kind: "platform", bounceY: 0 },
+
+          { x: 2780, y: 365, w: 150, h: 28, kind: "brick", bounceY: 0 },
+          { x: 3000, y: 300, w: 140, h: 28, kind: "platform", bounceY: 0 }
+        ];
+
+        const coins = [
+          { x: 375, y: 330 }, { x: 415, y: 330 },
+          { x: 560, y: 270 }, { x: 600, y: 270 }, { x: 640, y: 270 },
+          { x: 795, y: 210 }, { x: 835, y: 210 },
+          { x: 965, y: 390 },
+          { x: 1380, y: 275 }, { x: 1420, y: 275 }, { x: 1460, y: 275 },
+          { x: 2215, y: 230 }, { x: 2255, y: 230 }, { x: 2295, y: 230 },
+          { x: 2435, y: 145 }, { x: 2475, y: 145 },
+          { x: 2820, y: 325 }, { x: 2860, y: 325 },
+          { x: 3040, y: 260 }, { x: 3080, y: 260 }
+        ].map((c, idx) => ({
+          id: idx,
+          x: c.x,
+          y: c.y,
+          r: 11,
+          collected: false,
+          spin: 0,
+          bobOffset: 0
+        }));
+
+        const enemies = [
+          { x: 680, y: 432, w: 38, h: 38, vx: -85, minX: 480, maxX: 880, alive: true, deadTimer: 0, scaleX: 1, scaleY: 1, wobbleAngle: 0 },
+          { x: 1240, y: 432, w: 38, h: 38, vx: -95, minX: 1060, maxX: 1480, alive: true, deadTimer: 0, scaleX: 1, scaleY: 1, wobbleAngle: 0 },
+          { x: 1420, y: 277, w: 38, h: 38, vx: 70, minX: 1345, maxX: 1495, alive: true, deadTimer: 0, scaleX: 1, scaleY: 1, wobbleAngle: 0 },
+          { x: 2080, y: 432, w: 38, h: 38, vx: -110, minX: 1900, maxX: 2320, alive: true, deadTimer: 0, scaleX: 1, scaleY: 1, wobbleAngle: 0 },
+          { x: 2360, y: 432, w: 38, h: 38, vx: 110, minX: 2150, maxX: 2510, alive: true, deadTimer: 0, scaleX: 1, scaleY: 1, wobbleAngle: 0 },
+          { x: 2920, y: 432, w: 38, h: 38, vx: -100, minX: 2720, maxX: 3120, alive: true, deadTimer: 0, scaleX: 1, scaleY: 1, wobbleAngle: 0 }
+        ];
+
+        const goal = {
+          x: 3260,
+          y: 250,
+          w: 18,
+          h: 220,
+          flagY: 258,
+          flagWave: 0
+        };
+
+        return { platforms, coins, enemies, goal };
+      }
+
+      const States = {
+        IDLE: "Idle",
+        WALK: "Walk",
+        DASH: "Dash",
+        JUMP_OR_FLY: "JumpOrFly",
+        ATTACK: "Attack",
+        HURT: "Hurt",
+        DEAD: "Dead"
+      };
+
+      const StateLabels = {
+        [States.IDLE]: "Idle (대기)",
+        [States.WALK]: "Walk (걷기)",
+        [States.DASH]: "Dash (대쉬)",
+        [States.JUMP_OR_FLY]: "Jump / Fly (점프·날기)",
+        [States.ATTACK]: "Attack (꼬리 공격)",
+        [States.HURT]: "Hurt (피격)",
+        [States.DEAD]: "Dead (사망)"
+      };
+
+      function createPlayer() {
+        return {
+          x: 90,
+          y: 416,
+          w: 36,
+          h: 54,
+          vx: 0,
+          vy: 0,
+          facing: 1,
+          isGrounded: false,
+
+          // 코요테 타임 & 점프 버퍼
+          coyoteTimer: 0,
+          jumpBufferTimer: 0,
+          afterimageTimer: 0,
+
+          state: States.IDLE,
+          hp: 3,
+          maxHp: 3,
+
+          dashGauge: 0,
+          maxDashGauge: 100,
+          flyFuel: 0,
+          isFlying: false,
+          isGliding: false,
+          flightPulseCooldown: 0,
+
+          attackTimer: 0,
+          attackDuration: 0.25,
+          attackHitIds: new Set(),
+          hurtTimer: 0,
+          hurtDuration: 0.35,
+          invulnTimer: 0,
+          invulnDuration: 1.1,
+          deadTimer: 0,
+
+          animRig: {
+            scaleX: 1,
+            scaleY: 1,
+            bodyTilt: 0,
+            headBob: 0,
+            legAngle: 0,
+            tailAngle: -0.2,
+            tailScale: 1,
+            leafScale: 1,
+            attackArcProgress: 0,
+            deathSpin: 0
+          }
+        };
+      }
+
+      function setupAmbientTweens(currentLevel) {
+        for (const coin of currentLevel.coins) {
+          tweenMgr.to(coin, { bobOffset: -5 }, 0.75, {
+            ease: Ease.easeInOutQuad,
+            yoyo: true,
+            repeat: Infinity,
+            delay: (coin.id % 5) * 0.12,
+            tag: `coin-bob-${coin.id}`
+          });
+          tweenMgr.to(coin, { spin: Math.PI * 2 }, 1.4, {
+            ease: Ease.linear,
+            repeat: Infinity,
+            delay: (coin.id % 4) * 0.15,
+            tag: `coin-spin-${coin.id}`
+          });
+        }
+
+        currentLevel.enemies.forEach((enemy, idx) => {
+          tweenMgr.to(enemy, { wobbleAngle: 0.12 }, 0.22, {
+            ease: Ease.easeInOutQuad,
+            yoyo: true,
+            repeat: Infinity,
+            delay: idx * 0.08,
+            tag: `enemy-wobble-${idx}`
+          });
+        });
+
+        tweenMgr.to(currentLevel.goal, { flagWave: 1 }, 0.55, {
+          ease: Ease.easeInOutQuad,
+          yoyo: true,
+          repeat: Infinity,
+          tag: "goal-flag"
+        });
+      }
+
+      function applyStateTween(nextState, prevState) {
+        const rig = player.animRig;
+        tweenMgr.killByTag("player-pose");
+        tweenMgr.killByTag("player-tail");
+        tweenMgr.killByTag("player-legs");
+
+        if (nextState === States.IDLE) {
+          tweenMgr.to(rig, { scaleX: 1, scaleY: 1, bodyTilt: 0, legAngle: 0, tailScale: 1 }, 0.14, {
+            ease: Ease.easeOutQuad,
+            tag: "player-pose"
+          });
+          tweenMgr.to(rig, { headBob: -2.2, scaleY: 1.03, scaleX: 0.98 }, 0.65, {
+            ease: Ease.easeInOutQuad,
+            yoyo: true,
+            repeat: Infinity,
+            tag: "player-pose"
+          });
+          tweenMgr.to(rig, { tailAngle: 0.12 }, 0.7, {
+            ease: Ease.easeInOutQuad,
+            yoyo: true,
+            repeat: Infinity,
+            tag: "player-tail"
+          });
+        } else if (nextState === States.WALK) {
+          tweenMgr.to(rig, { scaleX: 1.04, scaleY: 0.96, bodyTilt: 0.1 }, 0.12, {
+            ease: Ease.easeOutQuad,
+            tag: "player-pose"
+          });
+          rig.legAngle = -0.65;
+          tweenMgr.to(rig, { legAngle: 0.65 }, 0.16, {
+            ease: Ease.easeInOutQuad,
+            yoyo: true,
+            repeat: Infinity,
+            tag: "player-legs"
+          });
+          tweenMgr.to(rig, { tailAngle: 0.25 }, 0.2, {
+            ease: Ease.easeInOutQuad,
+            yoyo: true,
+            repeat: Infinity,
+            tag: "player-tail"
+          });
+        } else if (nextState === States.DASH) {
+          tweenMgr.to(rig, { scaleX: 1.18, scaleY: 0.86, bodyTilt: 0.24, tailScale: 1.2 }, 0.12, {
+            ease: Ease.easeOutBack,
+            tag: "player-pose"
+          });
+          rig.legAngle = -0.95;
+          tweenMgr.to(rig, { legAngle: 0.95 }, 0.095, {
+            ease: Ease.easeInOutQuad,
+            yoyo: true,
+            repeat: Infinity,
+            tag: "player-legs"
+          });
+          tweenMgr.to(rig, { tailAngle: 0.45 }, 0.11, {
+            ease: Ease.easeInOutQuad,
+            yoyo: true,
+            repeat: Infinity,
+            tag: "player-tail"
+          });
+        } else if (nextState === States.JUMP_OR_FLY) {
+          if (player.isFlying) {
+            rig.scaleX = 0.88;
+            rig.scaleY = 1.16;
+            tweenMgr.to(rig, { scaleX: 1.04, scaleY: 0.96, bodyTilt: 0.14, tailScale: 1.3 }, 0.2, {
+              ease: Ease.easeOutBack,
+              tag: "player-pose"
+            });
+            tweenMgr.to(rig, { tailAngle: 0.72 }, 0.08, {
+              ease: Ease.easeInOutQuad,
+              yoyo: true,
+              repeat: Infinity,
+              tag: "player-tail"
+            });
+          } else {
+            const stretchY = prevState === States.DASH ? 1.24 : 1.18;
+            const squashX = prevState === States.DASH ? 0.84 : 0.88;
+            rig.scaleX = squashX;
+            rig.scaleY = stretchY;
+            tweenMgr.to(rig, { scaleX: 1, scaleY: 1, bodyTilt: 0.06, tailScale: 1.1 }, 0.28, {
+              ease: Ease.easeOutCubic,
+              tag: "player-pose"
+            });
+            tweenMgr.to(rig, { tailAngle: 0.45 }, 0.14, {
+              ease: Ease.easeInOutQuad,
+              yoyo: true,
+              repeat: Infinity,
+              tag: "player-tail"
+            });
+          }
+        } else if (nextState === States.ATTACK) {
+          rig.attackArcProgress = 0;
+          rig.tailAngle = -1.1;
+          rig.tailScale = 1.4;
+          tweenMgr.to(rig, { scaleX: 1.14, scaleY: 0.92, bodyTilt: -0.12 }, 0.08, {
+            ease: Ease.easeOutQuad,
+            tag: "player-pose"
+          });
+          tweenMgr.to(rig, { tailAngle: 1.35, attackArcProgress: 1 }, player.attackDuration * 0.85, {
+            ease: Ease.easeOutCubic,
+            tag: "player-tail"
+          });
+        } else if (nextState === States.HURT) {
+          rig.scaleX = 1.22;
+          rig.scaleY = 0.78;
+          rig.bodyTilt = -0.35;
+          tweenMgr.to(rig, { scaleX: 1, scaleY: 1, bodyTilt: 0 }, player.hurtDuration, {
+            ease: Ease.easeOutElastic,
+            tag: "player-pose"
+          });
+        } else if (nextState === States.DEAD) {
+          rig.deathSpin = 0;
+          tweenMgr.to(rig, { deathSpin: Math.PI * 3, scaleX: 0.9, scaleY: 0.9 }, 1.1, {
+            ease: Ease.easeOutQuad,
+            tag: "player-pose"
+          });
+        }
+      }
+
+      let gameMode = "title";
+      let level = createLevel();
+      let player = createPlayer();
+      let cameraX = 0;
+      let score = 0;
+      let coinCount = 0;
+      let combo = 0;
+      let comboTimer = 0;
+      let particles = [];
+      let afterimages = [];
+      let floatingTexts = [];
+      let prevGrounded = true;
+
+      setupAmbientTweens(level);
+      applyStateTween(player.state, null);
+
+      function registerComboHit(x, y, basePoints, labelPrefix = "") {
+        combo += 1;
+        comboTimer = COMBO_WINDOW;
+        const mult = 1 + Math.min(5, (combo - 1) * 0.25);
+        const gained = Math.round(basePoints * mult);
+        score += gained;
+
+        comboPill.textContent = `🔥 ${combo} COMBO! (x${mult.toFixed(2)})`;
+        comboPill.classList.add("active");
+        comboPill.style.transform = "scale(1.25)";
+        requestAnimationFrame(() => {
+          comboPill.style.transition = "transform 0.18s cubic-bezier(0.22, 1, 0.36, 1)";
+          comboPill.style.transform = "scale(1)";
+        });
+
+        const txt = combo > 1 ? `${labelPrefix}+${gained} (${combo}콤보!)` : `${labelPrefix}+${gained}`;
+        spawnFloatingText(x, y, txt, combo > 1 ? "#fb923c" : "#34d399");
+      }
+
+      function spawnParticles(x, y, color, count = 8, speed = 180) {
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+          const spd = speed * (0.45 + Math.random() * 0.75);
+          const pt = {
+            x,
+            y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 40,
+            life: 0.45 + Math.random() * 0.2,
+            maxLife: 0.65,
+            size: 3 + Math.random() * 3,
+            color
+          };
+          particles.push(pt);
+          tweenMgr.to(pt, { size: 0.5 }, pt.life, { ease: Ease.easeInQuad });
+        }
+      }
+
+      function spawnAfterimage() {
+        const ghost = {
+          x: player.x,
+          y: player.y,
+          w: player.w,
+          h: player.h,
+          facing: player.facing,
+          scaleX: player.animRig.scaleX,
+          scaleY: player.animRig.scaleY,
+          bodyTilt: player.animRig.bodyTilt,
+          alpha: player.isFlying ? 0.45 : 0.32,
+          color: player.isFlying ? "#38bdf8" : "#fbbf24"
+        };
+        afterimages.push(ghost);
+        tweenMgr.to(ghost, { alpha: 0 }, 0.22, {
+          ease: Ease.easeOutQuad,
+          onComplete: () => {
+            const idx = afterimages.indexOf(ghost);
+            if (idx !== -1) afterimages.splice(idx, 1);
+          }
+        });
+      }
+
+      function spawnFloatingText(x, y, text, color = "#fde047") {
+        const ft = {
+          x,
+          y,
+          text,
+          color,
+          alpha: 1,
+          scale: 0.65
+        };
+        floatingTexts.push(ft);
+        tweenMgr.to(ft, { scale: 1.12 }, 0.16, { ease: Ease.easeOutBack });
+        tweenMgr.to(ft, { y: y - 36, alpha: 0 }, 0.78, {
+          ease: Ease.easeOutCubic,
+          onComplete: () => {
+            const idx = floatingTexts.indexOf(ft);
+            if (idx !== -1) floatingTexts.splice(idx, 1);
+          }
+        });
+      }
+
+      function resetGame(autoStart = true) {
+        tweenMgr.clear();
+        level = createLevel();
+        player = createPlayer();
+        cameraX = 0;
+        score = 0;
+        coinCount = 0;
+        combo = 0;
+        comboTimer = 0;
+        comboPill.classList.remove("active");
+        particles = [];
+        afterimages = [];
+        floatingTexts = [];
+        hitstopTimer = 0;
+        shakeIntensity = 0;
+        flashAlpha = 0;
+        prevGrounded = true;
+
+        setupAmbientTweens(level);
+        applyStateTween(player.state, null);
+
+        if (autoStart) {
+          gameMode = "playing";
+          overlay.classList.add("hidden");
+          sound.ensureCtx();
+        }
+      }
+
+      startBtn.addEventListener("click", () => {
+        resetGame(true);
+      });
+
+      function canPerformGroundJump() {
+        return player.isGrounded || player.coyoteTimer > 0;
+      }
+
+      function executeBufferedJump(prevState) {
+        player.jumpBufferTimer = 0;
+        player.coyoteTimer = 0;
+
+        if (player.dashGauge >= player.maxDashGauge) {
+          player.isFlying = true;
+          player.isGliding = false;
+          player.flyFuel = 100;
+          player.dashGauge = 0;
+          player.vy = -530;
+          player.isGrounded = false;
+          player.flightPulseCooldown = 0.14;
+          sound.playJump(true);
+          triggerShake(5);
+          triggerFlash("#38bdf8", 0.16);
+          spawnParticles(player.x + player.w / 2, player.y + player.h, "#38bdf8", 14, 230);
+          spawnFloatingText(player.x + player.w / 2, player.y - 12, "FLY!", "#38bdf8");
+        } else {
+          const dashBoost = prevState === States.DASH ? 1.08 : 1.0;
+          player.vy = -665 * dashBoost;
+          player.isGrounded = false;
+          player.isFlying = false;
+          player.isGliding = false;
+          sound.playJump(false);
+          spawnParticles(player.x + player.w / 2, player.y + player.h, "#e2e8f0", 7, 120);
+        }
+        applyStateTween(States.JUMP_OR_FLY, prevState);
+      }
+
+      function changeState(nextState) {
+        if (player.state === nextState) return;
+        const prevState = player.state;
+        player.state = nextState;
+
+        if (nextState === States.JUMP_OR_FLY) {
+          if (canPerformGroundJump() && player.vy >= 0) {
+            executeBufferedJump(prevState);
+            return;
+          } else {
+            player.isFlying = false;
+            player.isGliding = false;
+          }
+        } else if (nextState === States.ATTACK) {
+          player.attackTimer = player.attackDuration;
+          player.attackHitIds.clear();
+          if (player.isGrounded) {
+            player.vx *= 0.35;
+          }
+          sound.playAttack();
+          spawnParticles(
+            player.x + (player.facing === 1 ? player.w + 14 : -14),
+            player.y + player.h * 0.6,
+            "#34d399",
+            6,
+            140
+          );
+        } else if (nextState === States.HURT) {
+          player.hurtTimer = player.hurtDuration;
+          player.invulnTimer = player.invulnDuration;
+          player.isFlying = false;
+          player.isGliding = false;
+          player.flyFuel = 0;
+          player.vx = -player.facing * 250;
+          player.vy = -350;
+          player.isGrounded = false;
+          combo = 0;
+          comboTimer = 0;
+          comboPill.classList.remove("active");
+          sound.playHurt();
+          triggerHitstop(0.065);
+          triggerShake(11);
+          triggerFlash("#fb7185", 0.32);
+          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#fb7185", 12, 220);
+          spawnFloatingText(player.x + player.w / 2, player.y - 10, "피격!", "#fb7185");
+        } else if (nextState === States.DEAD) {
+          player.deadTimer = 1.45;
+          player.isFlying = false;
+          player.isGliding = false;
+          player.flyFuel = 0;
+          player.vx = 0;
+          player.vy = -490;
+          combo = 0;
+          comboTimer = 0;
+          comboPill.classList.remove("active");
+          sound.playDead();
+          triggerHitstop(0.08);
+          triggerShake(14);
+          triggerFlash("#f43f5e", 0.4);
+          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#f43f5e", 18, 250);
+        }
+
+        applyStateTween(nextState, prevState);
+      }
+
+      function applyDamage(amount, sourceX = null) {
+        if (player.state === States.DEAD || player.invulnTimer > 0) return;
+        if (sourceX !== null) {
+          player.facing = sourceX >= player.x ? 1 : -1;
+        }
+        player.hp = Math.max(0, player.hp - amount);
+        if (player.hp <= 0) {
+          changeState(States.DEAD);
+        } else {
+          changeState(States.HURT);
+        }
+      }
+
+      function getTailHitbox() {
+        const reach = 34;
+        const height = 28;
+        const y = player.y + player.h * 0.45;
+        if (player.facing === 1) {
+          return { x: player.x + player.w - 4, y, w: reach, h: height };
+        } else {
+          return { x: player.x - reach + 4, y, w: reach, h: height };
+        }
+      }
+
+      function rectsOverlap(a, b) {
+        return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      }
+
+      function moveAndCollide(dt) {
+        player.x += player.vx * dt;
+        if (player.x < 0) {
+          player.x = 0;
+          player.vx = 0;
+        }
+        if (player.x + player.w > WORLD_WIDTH) {
+          player.x = WORLD_WIDTH - player.w;
+          player.vx = 0;
+        }
+
+        for (const p of level.platforms) {
+          if (rectsOverlap(player, p)) {
+            if (player.vx > 0 && player.x + player.w - player.vx * dt <= p.x + 6) {
+              player.x = p.x - player.w;
+              player.vx = 0;
+            } else if (player.vx < 0 && player.x - player.vx * dt >= p.x + p.w - 6) {
+              player.x = p.x + p.w;
+              player.vx = 0;
+            }
+          }
+        }
+
+        const prevBottom = player.y + player.h;
+        player.y += player.vy * dt;
+        player.isGrounded = false;
+
+        if (player.state !== States.DEAD) {
+          for (const p of level.platforms) {
+            const horizOverlap = player.x + player.w - 4 > p.x && player.x + 4 < p.x + p.w;
+            if (!horizOverlap) continue;
+
+            if (player.vy >= 0 && prevBottom <= p.y + 14 && player.y + player.h >= p.y) {
+              const impactVy = player.vy;
+              player.y = p.y - player.h;
+              player.vy = 0;
+              player.isGrounded = true;
+              player.isFlying = false;
+              player.isGliding = false;
+              player.flyFuel = 0;
+
+              // 착지 시 발판 반동 & 스쿼시 주스
+              if (!prevGrounded && impactVy > 220) {
+                p.bounceY = 4;
+                tweenMgr.to(p, { bounceY: 0 }, 0.16, { ease: Ease.easeOutQuad });
+                if (impactVy > 650) {
+                  triggerShake(3.2);
+                }
+                spawnParticles(player.x + player.w / 2, p.y, "#cbd5e1", 5, 95);
+              }
+            } else if (
+              player.vy < 0 &&
+              player.y - player.vy * dt >= p.y + p.h - 10 &&
+              player.y <= p.y + p.h &&
+              rectsOverlap(player, p)
+            ) {
+              player.y = p.y + p.h;
+              player.vy = 0;
+              p.bounceY = -4;
+              tweenMgr.to(p, { bounceY: 0 }, 0.14, { ease: Ease.easeOutQuad });
+              triggerShake(2.5);
+            }
+          }
+        }
+
+        if (!prevGrounded && player.isGrounded && player.state !== States.DEAD && player.state !== States.HURT) {
+          player.animRig.scaleX = 1.24;
+          player.animRig.scaleY = 0.78;
+          tweenMgr.to(player.animRig, { scaleX: 1, scaleY: 1 }, 0.16, {
+            ease: Ease.easeOutBack,
+            tag: "player-pose"
+          });
+        }
+        prevGrounded = player.isGrounded;
+
+        if (player.state !== States.DEAD && player.y > VIEW_HEIGHT + 80) {
+          player.hp = 0;
+          changeState(States.DEAD);
+        }
+      }
+
+      function updatePlayer(dt, input) {
+        if (player.invulnTimer > 0) {
+          player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+        }
+
+        // 코요테 타임 & 점프 버퍼 갱신
+        if (player.isGrounded) {
+          player.coyoteTimer = COYOTE_TIME_MAX;
+        } else {
+          player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+        }
+
+        if (input.jumpPressed) {
+          player.jumpBufferTimer = JUMP_BUFFER_MAX;
+        } else {
+          player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
+        }
+
+        // 대쉬/비행 잔상 생성
+        const shouldTrail =
+          (player.state === States.DASH && Math.abs(player.vx) > 260) ||
+          player.isFlying;
+        if (shouldTrail) {
+          player.afterimageTimer -= dt;
+          if (player.afterimageTimer <= 0) {
+            player.afterimageTimer = player.isFlying ? 0.045 : 0.055;
+            spawnAfterimage();
+          }
+        } else {
+          player.afterimageTimer = 0;
+        }
+
+        const leafReady = player.dashGauge >= player.maxDashGauge || player.isFlying;
+        if (leafReady && !player._leafTweenActive) {
+          player._leafTweenActive = true;
+          tweenMgr.to(player.animRig, { leafScale: 1.25 }, 0.25, {
+            ease: Ease.easeInOutQuad,
+            yoyo: true,
+            repeat: Infinity,
+            tag: "player-leaf"
+          });
+        } else if (!leafReady && player._leafTweenActive) {
+          player._leafTweenActive = false;
+          tweenMgr.killByTag("player-leaf");
+          player.animRig.leafScale = 1;
+        }
+
+        if (player.state === States.DEAD) {
+          player.deadTimer -= dt;
+          player.vy += GRAVITY * dt;
+          player.y += player.vy * dt;
+          if (player.deadTimer <= 0 && gameMode === "playing") {
+            gameMode = "gameover";
+            overlayTitle.textContent = "게임 오버";
+            overlayDesc.innerHTML = `최종 점수: <strong>${score}</strong> · 코인: <strong>${coinCount}</strong><br />다시 도전하려면 아래 버튼을 누르거나 <strong>R</strong> 키를 누르세요.`;
+            startBtn.textContent = "다시 시작";
+            overlay.classList.remove("hidden");
+          }
+          return;
+        }
+
+        if (player.state === States.HURT) {
+          player.hurtTimer -= dt;
+          player.vx *= Math.pow(0.05, dt);
+          player.vy += GRAVITY * dt;
+          moveAndCollide(dt);
+
+          if (player.hurtTimer <= 0) {
+            if (!player.isGrounded) {
+              changeState(States.JUMP_OR_FLY);
+            } else if (Math.abs(input.moveX) > 0) {
+              changeState(input.dashHeld ? States.DASH : States.WALK);
+            } else {
+              changeState(States.IDLE);
+            }
+          }
+          return;
+        }
+
+        if (input.attackPressed && player.state !== States.ATTACK) {
+          changeState(States.ATTACK);
+        }
+
+        // 버퍼된 점프 우선 처리 (코요테 타임 포함)
+        if (player.jumpBufferTimer > 0 && canPerformGroundJump() && player.state !== States.ATTACK) {
+          const prev = player.state;
+          player.state = States.JUMP_OR_FLY;
+          executeBufferedJump(prev);
+        }
+
+        switch (player.state) {
+          case States.IDLE: {
+            player.vx *= Math.pow(0.001, dt);
+            if (Math.abs(player.vx) < 4) player.vx = 0;
+            player.dashGauge = Math.max(0, player.dashGauge - 26 * dt);
+
+            if (!player.isGrounded && player.coyoteTimer <= 0) {
+              changeState(States.JUMP_OR_FLY);
+              break;
+            }
+            if (input.moveX !== 0) {
+              player.facing = input.moveX;
+              changeState(input.dashHeld ? States.DASH : States.WALK);
+            }
+            break;
+          }
+
+          case States.WALK: {
+            player.facing = input.moveX !== 0 ? input.moveX : player.facing;
+            const targetVx = input.moveX * 235;
+            player.vx += (targetVx - player.vx) * Math.min(1, 14 * dt);
+            player.dashGauge = Math.min(player.maxDashGauge, player.dashGauge + 18 * dt);
+
+            if (!player.isGrounded && player.coyoteTimer <= 0) {
+              changeState(States.JUMP_OR_FLY);
+              break;
+            }
+            if (input.moveX === 0) {
+              changeState(States.IDLE);
+              break;
+            }
+            if (input.dashHeld) {
+              changeState(States.DASH);
+            }
+            break;
+          }
+
+          case States.DASH: {
+            if (input.moveX !== 0) {
+              player.facing = input.moveX;
+              const targetVx = input.moveX * 410;
+              player.vx += (targetVx - player.vx) * Math.min(1, 12 * dt);
+              player.dashGauge = Math.min(player.maxDashGauge, player.dashGauge + 52 * dt);
+            } else {
+              player.vx *= Math.pow(0.01, dt);
+              player.dashGauge = Math.max(0, player.dashGauge - 30 * dt);
+              if (Math.abs(player.vx) < 10) {
+                changeState(States.IDLE);
+                break;
+              }
+            }
+
+            if (!player.isGrounded && player.coyoteTimer <= 0) {
+              changeState(States.JUMP_OR_FLY);
+              break;
+            }
+            if (!input.dashHeld) {
+              changeState(States.WALK);
+            }
+            break;
+          }
+
+          case States.JUMP_OR_FLY: {
+            if (input.moveX !== 0) {
+              player.facing = input.moveX;
+              const airSpeed = player.isFlying ? 340 : 285;
+              player.vx += (input.moveX * airSpeed - player.vx) * Math.min(1, 8.5 * dt);
+            } else {
+              player.vx *= Math.pow(0.25, dt);
+            }
+
+            player.flightPulseCooldown = Math.max(0, player.flightPulseCooldown - dt);
+
+            if (player.isFlying && player.flyFuel > 0) {
+              player.flyFuel = Math.max(0, player.flyFuel - 26 * dt);
+              if (input.jumpPressed && player.flightPulseCooldown <= 0) {
+                player.vy = -430;
+                player.flightPulseCooldown = 0.16;
+                player.jumpBufferTimer = 0;
+                sound.playFlap();
+                player.animRig.scaleX = 0.86;
+                player.animRig.scaleY = 1.18;
+                tweenMgr.to(player.animRig, { scaleX: 1, scaleY: 1 }, 0.16, {
+                  ease: Ease.easeOutQuad,
+                  tag: "player-pose"
+                });
+                spawnParticles(player.x + player.w / 2, player.y + player.h, "#bae6fd", 6, 130);
+              } else if (input.jumpHeld && player.vy > 0) {
+                player.vy = Math.min(player.vy, 110);
+              }
+              player.vy += GRAVITY * 0.65 * dt;
+
+              if (player.flyFuel <= 0) {
+                player.isFlying = false;
+                player.isGliding = true;
+              }
+            } else {
+              player.isFlying = false;
+              if (input.jumpHeld && player.vy > 0) {
+                player.isGliding = true;
+                player.vy += GRAVITY * 0.35 * dt;
+                if (player.vy > GLIDE_MAX_FALL_SPEED) {
+                  player.vy = GLIDE_MAX_FALL_SPEED;
+                }
+              } else {
+                player.isGliding = false;
+                const g = player.vy > 0 ? FALL_GRAVITY : GRAVITY;
+                player.vy += g * dt;
+              }
+            }
+
+            moveAndCollide(dt);
+
+            if (player.isGrounded) {
+              if (input.moveX === 0) {
+                changeState(States.IDLE);
+              } else {
+                changeState(input.dashHeld ? States.DASH : States.WALK);
+              }
+            }
+            break;
+          }
+
+          case States.ATTACK: {
+            player.attackTimer -= dt;
+
+            if (input.moveX !== 0) {
+              player.facing = input.moveX;
+            }
+
+            if (!player.isGrounded) {
+              player.vy += GRAVITY * 0.65 * dt;
+              player.vx += (input.moveX * 220 - player.vx) * Math.min(1, 6 * dt);
+            } else {
+              player.vx *= Math.pow(0.02, dt);
+            }
+
+            const hitbox = getTailHitbox();
+            level.enemies.forEach((enemy, idx) => {
+              if (!enemy.alive || player.attackHitIds.has(enemy)) return;
+              if (rectsOverlap(hitbox, enemy)) {
+                player.attackHitIds.add(enemy);
+                enemy.alive = false;
+                enemy.deadTimer = 0.45;
+                tweenMgr.killByTag(`enemy-wobble-${idx}`);
+                tweenMgr.to(enemy, { scaleX: 1.35, scaleY: 0.2 }, 0.18, { ease: Ease.easeOutCubic });
+                sound.playHitEnemy(combo + 1);
+                triggerHitstop(0.055);
+                triggerShake(8.5);
+                triggerFlash("#34d399", 0.14);
+                registerComboHit(enemy.x + enemy.w / 2, enemy.y - 8, 200);
+                spawnParticles(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, "#34d399", 14, 230);
+              }
+            });
+
+            moveAndCollide(dt);
+
+            if (player.attackTimer <= 0) {
+              player.animRig.attackArcProgress = 0;
+              if (!player.isGrounded) {
+                changeState(States.JUMP_OR_FLY);
+              } else if (input.moveX === 0) {
+                changeState(States.IDLE);
+              } else {
+                changeState(input.dashHeld ? States.DASH : States.WALK);
+              }
+            }
+            break;
+          }
+        }
+
+        if (player.state !== States.JUMP_OR_FLY && player.state !== States.ATTACK) {
+          if (!player.isGrounded) {
+            player.vy += FALL_GRAVITY * dt;
+          }
+          moveAndCollide(dt);
+        }
+
+        // 코인 획득
+        const pCenterX = player.x + player.w / 2;
+        const pCenterY = player.y + player.h / 2;
+        for (const coin of level.coins) {
+          if (coin.collected) continue;
+          const dx = pCenterX - coin.x;
+          const dy = pCenterY - coin.y;
+          if (dx * dx + dy * dy <= (coin.r + 22) * (coin.r + 22)) {
+            coin.collected = true;
+            tweenMgr.killByTag(`coin-bob-${coin.id}`);
+            tweenMgr.killByTag(`coin-spin-${coin.id}`);
+            coinCount += 1;
+            score += 100;
+            sound.playCoin();
+            spawnParticles(coin.x, coin.y, "#fde047", 8, 140);
+            spawnFloatingText(coin.x, coin.y - 8, "+100", "#fde047");
+          }
+        }
+
+        // 적 충돌 (밟기 / 피격)
+        level.enemies.forEach((enemy, idx) => {
+          if (!enemy.alive || player.state === States.DEAD) return;
+          if (rectsOverlap(player, enemy)) {
+            const stomping = player.vy > 0 && player.y + player.h - player.vy * dt <= enemy.y + 16;
+            if (stomping) {
+              enemy.alive = false;
+              enemy.deadTimer = 0.45;
+              tweenMgr.killByTag(`enemy-wobble-${idx}`);
+              tweenMgr.to(enemy, { scaleX: 1.4, scaleY: 0.25 }, 0.16, { ease: Ease.easeOutCubic });
+              player.vy = -490;
+              player.isGrounded = false;
+              applyStateTween(States.JUMP_OR_FLY, player.state);
+              sound.playHitEnemy(combo + 1);
+              triggerHitstop(0.045);
+              triggerShake(6.5);
+              registerComboHit(enemy.x + enemy.w / 2, enemy.y - 8, 150, "밟기 ");
+              spawnParticles(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, "#fbbf24", 11, 195);
+            } else {
+              applyDamage(1, enemy.x + enemy.w / 2);
+            }
+          }
+        });
+
+        // 깃발(골인) 도달
+        if (player.state !== States.DEAD && rectsOverlap(player, level.goal)) {
+          score += 500 + player.hp * 100;
+          gameMode = "victory";
+          sound.playWin();
+          triggerShake(5);
+          triggerFlash("#fde047", 0.22);
+          tweenMgr.to(level.goal, { flagY: level.goal.y + level.goal.h - 52 }, 0.5, {
+            ease: Ease.easeOutCubic,
+            tag: "goal-drop"
+          });
+          overlayTitle.textContent = "스테이지 클리어! 🎉";
+          overlayDesc.innerHTML = `깃발에 도달했습니다! 최종 점수: <strong>${score}</strong> · 코인: <strong>${coinCount}</strong><br />다시 플레이하려면 아래 버튼을 누르세요.`;
+          startBtn.textContent = "다시 플레이";
+          overlay.classList.remove("hidden");
+        }
+      }
+
+      function updateWorld(dt) {
+        if (comboTimer > 0) {
+          comboTimer -= dt;
+          if (comboTimer <= 0) {
+            combo = 0;
+            comboPill.classList.remove("active");
+          }
+        }
+
+        for (const enemy of level.enemies) {
+          if (!enemy.alive) {
+            if (enemy.deadTimer > 0) enemy.deadTimer -= dt;
+            continue;
+          }
+          enemy.x += enemy.vx * dt;
+          if (enemy.x <= enemy.minX) {
+            enemy.x = enemy.minX;
+            enemy.vx = Math.abs(enemy.vx);
+          } else if (enemy.x + enemy.w >= enemy.maxX) {
+            enemy.x = enemy.maxX - enemy.w;
+            enemy.vx = -Math.abs(enemy.vx);
+          }
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vy += 650 * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        const targetCamX = Math.max(
+          0,
+          Math.min(WORLD_WIDTH - VIEW_WIDTH, player.x + player.w / 2 - VIEW_WIDTH * 0.36)
+        );
+        cameraX += (targetCamX - cameraX) * Math.min(1, 9.5 * dt);
+      }
+
+      function updateHud() {
+        const hearts = "♥".repeat(player.hp) + "♡".repeat(Math.max(0, player.maxHp - player.hp));
+        hudHp.textContent = hearts;
+
+        const dashPct = Math.round((player.dashGauge / player.maxDashGauge) * 100);
+        hudDashText.textContent = dashPct >= 100 ? "100% (비행 가능!)" : `${dashPct}%`;
+        hudDashBar.style.width = `${dashPct}%`;
+        hudDashBar.classList.toggle("ready", dashPct >= 100);
+
+        if (player.isFlying || player.flyFuel > 0) {
+          hudFlyRow.style.display = "flex";
+          hudFlyTrack.style.display = "block";
+          const flyPct = Math.round(player.flyFuel);
+          hudFlyText.textContent = `${flyPct}%`;
+          hudFlyBar.style.width = `${flyPct}%`;
+        } else {
+          hudFlyRow.style.display = "none";
+          hudFlyTrack.style.display = "none";
+        }
+
+        hudState.textContent = StateLabels[player.state] || player.state;
+        hudScore.textContent = `${coinCount} / ${score}`;
+        const prog = Math.max(0, Math.min(100, Math.round((player.x / (level.goal.x - player.w)) * 100)));
+        hudProgress.textContent = `${prog}%`;
+      }
+
+      function drawBackground() {
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, VIEW_HEIGHT);
+        skyGrad.addColorStop(0, "#0284c7");
+        skyGrad.addColorStop(0.65, "#38bdf8");
+        skyGrad.addColorStop(1, "#bae6fd");
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+
+        ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+        for (let i = 0; i < 9; i++) {
+          const cx = ((i * 420 - cameraX * 0.25) % (VIEW_WIDTH + 300) + (VIEW_WIDTH + 300)) % (VIEW_WIDTH + 300) - 150;
+          const cy = 75 + (i % 3) * 45;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+          ctx.arc(cx + 22, cy - 8, 28, 0, Math.PI * 2);
+          ctx.arc(cx + 46, cy, 22, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = "#22c55e";
+        for (let i = 0; i < 10; i++) {
+          const hx = i * 380 - cameraX * 0.45;
+          ctx.beginPath();
+          ctx.arc(hx + 120, 480, 150, Math.PI, 0);
+          ctx.fill();
+        }
+      }
+
+      function drawLevel() {
+        for (const p of level.platforms) {
+          if (p.x + p.w < cameraX - 50 || p.x > cameraX + VIEW_WIDTH + 50) continue;
+          const sx = p.x - cameraX;
+          const sy = p.y + (p.bounceY || 0);
+
+          if (p.kind === "ground") {
+            ctx.fillStyle = "#78350f";
+            ctx.fillRect(sx, sy, p.w, p.h);
+            ctx.fillStyle = "#16a34a";
+            ctx.fillRect(sx, sy, p.w, 14);
+            ctx.fillStyle = "#4ade80";
+            ctx.fillRect(sx, sy, p.w, 4);
+          } else if (p.kind === "brick") {
+            ctx.fillStyle = "#b45309";
+            ctx.fillRect(sx, sy, p.w, p.h);
+            ctx.strokeStyle = "#78350f";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(sx, sy, p.w, p.h);
+            for (let bx = sx + 30; bx < sx + p.w - 10; bx += 30) {
+              ctx.beginPath();
+              ctx.moveTo(bx, sy);
+              ctx.lineTo(bx, sy + p.h);
+              ctx.stroke();
+            }
+          } else {
+            ctx.fillStyle = "#0f766e";
+            ctx.fillRect(sx, sy, p.w, p.h);
+            ctx.fillStyle = "#2dd4bf";
+            ctx.fillRect(sx, sy, p.w, 6);
+          }
+        }
+
+        for (const coin of level.coins) {
+          if (coin.collected) continue;
+          const sx = coin.x - cameraX;
+          const sy = coin.y + coin.bobOffset;
+          const widthScale = Math.max(0.25, Math.abs(Math.cos(coin.spin)));
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.fillStyle = "#facc15";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, widthScale * coin.r, coin.r, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#ca8a04";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const gx = level.goal.x - cameraX;
+        const fy = level.goal.flagY;
+        const waveOffset = level.goal.flagWave * 6;
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(gx, level.goal.y, 7, level.goal.h);
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.moveTo(gx + 7, fy);
+        ctx.quadraticCurveTo(gx + 32, fy + 6 + waveOffset, gx + 54, fy + 18);
+        ctx.lineTo(gx + 7, fy + 36);
+        ctx.closePath();
+        ctx.fill();
+
+        for (const enemy of level.enemies) {
+          if (!enemy.alive && enemy.deadTimer <= 0) continue;
+          const sx = enemy.x - cameraX;
+          const sy = enemy.y;
+          ctx.save();
+          ctx.translate(sx + enemy.w / 2, sy + enemy.h);
+          ctx.rotate(enemy.alive ? enemy.wobbleAngle : 0);
+          ctx.scale(enemy.scaleX, enemy.scaleY);
+
+          ctx.fillStyle = "#991b1b";
+          ctx.beginPath();
+          ctx.arc(0, -enemy.h + 18, enemy.w / 2, Math.PI, 0);
+          ctx.lineTo(enemy.w / 2, -6);
+          ctx.lineTo(-enemy.w / 2, -6);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(-9, -24, 6, 7);
+          ctx.fillRect(3, -24, 6, 7);
+          ctx.fillStyle = "#0f172a";
+          ctx.fillRect(-7, -22, 3, 4);
+          ctx.fillRect(5, -22, 3, 4);
+
+          const footShift = enemy.alive ? enemy.wobbleAngle * 24 : 0;
+          ctx.fillStyle = "#450a0a";
+          ctx.fillRect(-13 + footShift, -6, 10, 6);
+          ctx.fillRect(3 - footShift, -6, 10, 6);
+          ctx.restore();
+        }
+      }
+
+      function drawAfterimages() {
+        for (const g of afterimages) {
+          if (g.alpha <= 0.01) continue;
+          ctx.save();
+          ctx.globalAlpha = g.alpha;
+          ctx.translate(g.x - cameraX + g.w / 2, g.y + g.h);
+          ctx.scale(g.facing * g.scaleX, g.scaleY);
+          ctx.rotate(g.bodyTilt);
+          ctx.fillStyle = g.color;
+          ctx.beginPath();
+          ctx.roundRect(-15, -48, 30, 44, 10);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawPlayer() {
+        if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 18) % 2 === 0 && player.state !== States.DEAD) {
+          return;
+        }
+
+        const rig = player.animRig;
+        const sx = player.x - cameraX;
+        const sy = player.y;
+
+        ctx.save();
+        ctx.translate(sx + player.w / 2, sy + player.h);
+        ctx.scale(player.facing * rig.scaleX, rig.scaleY);
+        ctx.rotate(player.state === States.DEAD ? rig.deathSpin : rig.bodyTilt);
+
+        ctx.save();
+        ctx.translate(-14, -22);
+        ctx.rotate(rig.tailAngle);
+        ctx.scale(rig.tailScale, rig.tailScale);
+        ctx.fillStyle = "#92400e";
+        ctx.beginPath();
+        ctx.ellipse(-10, 0, 14, 9, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fde68a";
+        ctx.fillRect(-16, -5, 5, 10);
+        ctx.restore();
+
+        ctx.fillStyle = "#d97706";
+        ctx.beginPath();
+        ctx.roundRect(-13, -34, 26, 22, 8);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(0, -42 + rig.headBob);
+
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#92400e";
+        ctx.beginPath();
+        ctx.arc(-9, -10, 5, 0, Math.PI * 2);
+        ctx.arc(7, -10, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(-1, -15);
+        ctx.scale(rig.leafScale, rig.leafScale);
+        ctx.fillStyle = player.dashGauge >= player.maxDashGauge || player.isFlying ? "#22c55e" : "#4ade80";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 9, 4.5, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(4, -3, 4, 5);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(5, -2, 1.5, 2);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(-6, -12);
+        ctx.rotate(rig.legAngle);
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(-4, 0, 8, 12);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(6, -12);
+        ctx.rotate(-rig.legAngle);
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(-4, 0, 8, 12);
+        ctx.restore();
+
+        ctx.restore();
+
+        if (player.state === States.ATTACK && rig.attackArcProgress > 0) {
+          const hb = getTailHitbox();
+          ctx.save();
+          ctx.strokeStyle = "rgba(52, 211, 153, 0.9)";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          if (player.facing === 1) {
+            const startA = -0.8;
+            const endA = startA + rig.attackArcProgress * 1.7;
+            ctx.arc(player.x + player.w - 4, hb.y + hb.h / 2, 26, startA, endA);
+          } else {
+            const startA = Math.PI + 0.8;
+            const endA = startA - rig.attackArcProgress * 1.7;
+            ctx.arc(player.x + 4, hb.y + hb.h / 2, 26, endA, startA, false);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawEffects() {
+        for (const pt of particles) {
+          const alpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x - cameraX, pt.y, Math.max(0.5, pt.size), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        for (const ft of floatingTexts) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, ft.alpha);
+          ctx.translate(ft.x - cameraX, ft.y);
+          ctx.scale(ft.scale, ft.scale);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, 0, 0);
+          ctx.restore();
+        }
+
+        if (flashAlpha > 0) {
+          ctx.save();
+          ctx.globalAlpha = flashAlpha;
+          ctx.fillStyle = flashColor;
+          ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+          ctx.restore();
+        }
+      }
+
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.033, (now - lastTime) / 1000);
+        lastTime = now;
+
+        const input = consumeInput();
+        sound.update(dt);
+        updateJuiceEffects(dt);
+
+        if (hitstopTimer > 0) {
+          hitstopTimer = Math.max(0, hitstopTimer - dt);
+        } else {
+          tweenMgr.update(dt);
+          if (gameMode === "playing") {
+            updatePlayer(dt, input);
+            updateWorld(dt);
+          }
+        }
+
+        ctx.save();
+        ctx.translate(shakeX, shakeY);
+        drawBackground();
+        drawLevel();
+        drawAfterimages();
+        drawPlayer();
+        drawEffects();
+        ctx.restore();
+
+        updateHud();
+
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
